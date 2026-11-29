@@ -1,9 +1,9 @@
 <script setup>
-import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue'
 import { Camera, Check, Flame, ArrowRight, Trophy, RotateCcw, Sparkles, Plus, Shuffle, ChevronLeft, ChevronRight, List, Layers, UtensilsCrossed, Lock, Star, BookOpen, X, Clock, Award, ChevronDown } from 'lucide-vue-next'
 import { effectiveDishes, recordPhoto, previousAttempt, buildChapterMap, pickBlindBox, buildCelebration } from '../cookingJournal.js'
 import { MEAL_SLOTS } from '../mealSlots.js'
-import { buildQuestView, allStages, stageById, stageForDish, starGoalsForDish, noteLength, starPips, rankTiers, rankLine, questAwards, hasAwards, cheerFor, formatElapsed, blindBoxOptions, RANK_RULE, QUEST_STAR_RULES, RANK_TIERS } from '../kitchenQuest.js'
+import { buildQuestView, allStages, stageById, stageForDish, starGoalsForDish, noteLength, starPips, rankTiers, rankLine, questAwards, hasAwards, cheerFor, formatElapsed, blindBoxOptions, elapsedSince, movePhotoToCover, parseStepDuration, RANK_RULE, QUEST_STAR_RULES, RANK_TIERS } from '../kitchenQuest.js'
 import CookingRecordDetail from './CookingRecordDetail.vue'
 import '../kitchen-journal.css'
 
@@ -27,11 +27,24 @@ const blindBox = ref(null)
 const blindIndex = ref(0)
 const briefing = ref(null)
 const showRules = ref(false)
+const showCollection = ref(false)
 const wasRevenge = ref(false)
 const questBefore = ref(null)
 const awardResult = ref(null)
 const elapsed = ref(0)
+const toast = ref('')
+const slotFlash = ref('')
+const photoBusy = ref('')
+const photoFlash = ref('')
+const stepFlash = ref('')
+const countdown = ref(null)
+const stepDir = ref(1)
 let timer = null
+let toastTimer = null
+let slotTimer = null
+let photoTimer = null
+let stepTimer = null
+let countdownTimer = null
 
 const draft = computed(() => props.journal.draft)
 const done = computed(() => props.journal.lastCompleted)
@@ -65,8 +78,57 @@ const activeGoals = computed(() => starGoalsForDish(activeDish.value))
 const cheer = computed(() => cheerFor(activeStepIdx.value, activeSteps.value.length, activeDish.value?.snapshot?.name || ''))
 const awards = computed(() => awardResult.value)
 const hasFreshAwards = computed(() => hasAwards(awardResult.value))
+const unlockedEggs = computed(() => easterEggs.value.filter(egg => egg.unlocked).length)
+const stepDuration = computed(() => parseStepDuration(currentStep.value?.text || ''))
+const countdownLabel = computed(() => formatElapsed(countdown.value?.left || 0))
+const displayMealSlot = computed(() => draft.value?.meal_slot || props.journal.mealSlot)
+const mealSlotLabel = id => MEAL_SLOTS.find(slot => slot.id === id)?.label || ''
 
 const celebration = computed(() => done.value ? buildCelebration(done.value, props.journal.summary, { wasRevenge: wasRevenge.value }) : null)
+const isQuestMeal = computed(() => Boolean(done.value?.dishes?.some(dish => stageForDish(questView.value, dish))))
+
+function announce(text) {
+  toast.value = text
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { toast.value = '' }, 2000)
+}
+
+const overlays = computed(() => [briefing.value, showRules.value, showCollection.value, abandonConfirm.value].filter(Boolean))
+let lastFocused = null
+let bodyOverflow = ''
+let overlayLocked = false
+function closeOverlay() {
+  if (briefing.value) briefing.value = null
+  else if (showRules.value) showRules.value = false
+  else if (showCollection.value) showCollection.value = false
+  else if (abandonConfirm.value) abandonConfirm.value = false
+}
+function onOverlayKey(event) {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closeOverlay()
+  }
+}
+watch(overlays, list => {
+  if (list.length && !overlayLocked) {
+    overlayLocked = true
+    lastFocused = document.activeElement
+    bodyOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onOverlayKey)
+    nextTick(() => {
+      const button = document.querySelector('.kj-modal .kj-modal-close, .kj-confirm-pop .kj-confirm-cancel')
+      if (button) button.focus()
+    })
+  } else if (!list.length && overlayLocked) {
+    overlayLocked = false
+    document.body.style.overflow = bodyOverflow
+    bodyOverflow = ''
+    window.removeEventListener('keydown', onOverlayKey)
+    if (lastFocused && lastFocused.isConnected) lastFocused.focus()
+    lastFocused = null
+  }
+}, { flush: 'post' })
 
 watch(() => [props.journal.accountId, draft.value?.id], async () => {
   const generation = ++historyGeneration
@@ -90,18 +152,24 @@ watch(() => [props.journal.accountId, draft.value?.id], async () => {
 }, { immediate: true })
 
 watch(activeDishIdx, () => { activeStepIdx.value = 0 })
+watch([activeDishIdx, activeStepIdx], () => { stopCountdown() })
 watch(() => draft.value?.id, id => {
-  if (id) {
-    elapsed.value = 0
-    clearInterval(timer)
-    timer = setInterval(() => { elapsed.value++ }, 1000)
-  } else {
-    clearInterval(timer)
-    timer = null
-    elapsed.value = 0
-  }
+  clearInterval(timer)
+  timer = null
+  elapsed.value = id ? elapsedSince(draft.value?.started_at) : 0
+  if (id) timer = setInterval(() => { elapsed.value = elapsedSince(draft.value?.started_at) }, 1000)
 }, { immediate: true })
-onBeforeUnmount(() => { historyGeneration++; clearInterval(timer) })
+onBeforeUnmount(() => {
+  historyGeneration++
+  clearInterval(timer)
+  clearInterval(countdownTimer)
+  clearTimeout(toastTimer)
+  clearTimeout(slotTimer)
+  clearTimeout(photoTimer)
+  clearTimeout(stepTimer)
+  window.removeEventListener('keydown', onOverlayKey)
+  if (overlayLocked) document.body.style.overflow = bodyOverflow
+})
 
 const attempt = async action => {
   localError.value = ''
@@ -109,40 +177,111 @@ const attempt = async action => {
 }
 function patch(value) { return attempt(() => props.journal.patch(value)) }
 function dishPatch(dish, value) { return patch({ dishes: [{ id: dish.id, ...value }] }) }
-function toggleStep(dish, id) {
+async function toggleStep(dish, id) {
+  const wasDone = dish.completed_steps.includes(id)
   const steps = new Set(dish.completed_steps)
   steps.has(id) ? steps.delete(id) : steps.add(id)
-  dishPatch(dish, { completed_steps: [...steps] })
+  await dishPatch(dish, { completed_steps: [...steps] })
+  if (localError.value) return false
+  if (!wasDone) {
+    stepFlash.value = `${dish.id}:${id}`
+    announce('✓ 本步完成')
+    clearTimeout(stepTimer)
+    stepTimer = setTimeout(() => { stepFlash.value = '' }, 1800)
+  }
+  return true
 }
-function nextStep() {
+async function nextStep() {
+  if (currentStep.value && activeDish.value && !activeDish.value.completed_steps.includes(currentStep.value.id)) {
+    const saved = await toggleStep(activeDish.value, currentStep.value.id)
+    if (!saved) return
+  }
   if (activeStepIdx.value < activeSteps.value.length - 1) {
-    if (currentStep.value && activeDish.value && !activeDish.value.completed_steps.includes(currentStep.value.id)) {
-      toggleStep(activeDish.value, currentStep.value.id)
-    }
+    stepDir.value = 1
     activeStepIdx.value++
   } else {
-    if (currentStep.value && activeDish.value && !activeDish.value.completed_steps.includes(currentStep.value.id)) {
-      toggleStep(activeDish.value, currentStep.value.id)
-    }
     finishing.value = true
   }
 }
 function prevStep() {
-  if (activeStepIdx.value > 0) activeStepIdx.value--
+  if (activeStepIdx.value > 0) {
+    stepDir.value = -1
+    activeStepIdx.value--
+  }
 }
 
 async function upload(event, dish) {
-  const files = [...event.target.files]
+  const files = [...event.target.files].slice(0, Math.max(0, 12 - dish.photos.length))
   event.target.value = ''
-  for (const file of files) {
-    if (dish.photos.length >= 12) break
-    await attempt(async () => {
-      const url = await props.journal.uploadPhoto(file)
-      if (url && draft.value?.dishes.some(d => d.id === dish.id)) {
+  if (!files.length) return
+  photoBusy.value = dish.id
+  let saved = 0
+  try {
+    for (const file of files) {
+      if (dish.photos.length >= 12) break
+      const url = await attempt(() => props.journal.uploadPhoto(file))
+      if (!url) continue
+      if (draft.value?.dishes.some(d => d.id === dish.id)) {
         await dishPatch(dish, { photos: [...dish.photos, url] })
+        if (!localError.value) saved++
       }
-    })
+    }
+  } finally {
+    photoBusy.value = ''
   }
+  if (saved) {
+    photoFlash.value = dish.id
+    announce(`✓ 已拍下 ${saved} 张过程照`)
+    clearTimeout(photoTimer)
+    photoTimer = setTimeout(() => { photoFlash.value = '' }, 1800)
+  }
+}
+
+async function setDraftSlot(id) {
+  if (!draft.value || draft.value.meal_slot === id) return
+  await patch({ meal_slot: id })
+  if (!localError.value) {
+    slotFlash.value = id
+    announce(`✓ 已记为${mealSlotLabel(id)}`)
+    clearTimeout(slotTimer)
+    slotTimer = setTimeout(() => { slotFlash.value = '' }, 1600)
+  }
+}
+
+function chooseSlot(id) {
+  props.journal.setMealSlot(id)
+  slotFlash.value = id
+  clearTimeout(slotTimer)
+  slotTimer = setTimeout(() => { slotFlash.value = '' }, 1600)
+}
+
+async function setCover(dish, url) {
+  const photos = movePhotoToCover(dish.photos, url)
+  if (photos[0] === dish.photos[0]) return
+  const saving = dishPatch(dish, { photos })
+  announce('✓ 已设为本餐封面')
+  await saving
+}
+
+function stopCountdown() {
+  clearInterval(countdownTimer)
+  countdownTimer = null
+  countdown.value = null
+}
+
+function toggleCountdown() {
+  if (!currentStep.value || !stepDuration.value) return
+  if (countdown.value?.stepId === currentStep.value.id) return stopCountdown()
+  stopCountdown()
+  countdown.value = { stepId: currentStep.value.id, left: stepDuration.value.seconds, total: stepDuration.value.seconds }
+  countdownTimer = setInterval(() => {
+    if (!countdown.value) return
+    countdown.value.left--
+    if (countdown.value.left <= 0) {
+      stopCountdown()
+      announce('⏰ 时间到，去看看锅里的火候')
+    }
+  }, 1000)
 }
 
 async function complete() {
@@ -154,6 +293,8 @@ async function complete() {
       awardResult.value = questAwards(questBefore.value, props.journal.quest)
       finishing.value = false
       emit('recorded', record)
+      await nextTick()
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     }
   })
 }
@@ -224,8 +365,8 @@ const stageGoals = dish => starGoalsForDish(dish)
     <header v-if="!draft" class="kj-compact-head">
       <h1>厨房闯关<span class="title-dot">。</span></h1>
       <div class="kj-head-badges">
-        <button v-if="rank" type="button" class="kj-rank-chip" @click="showRules = true">
-          <Award :size="14" /> {{ rank.title }} {{ rank.stars }}★
+        <button v-if="rank" type="button" class="kj-rank-chip" aria-label="打开段位规则" @click="showRules = true">
+          <Award :size="14" /> S1 · {{ rank.title }} {{ rank.stars }}★
         </button>
         <div class="kj-level-chip" aria-label="当前阶段">
           <Trophy :size="14" />
@@ -235,19 +376,6 @@ const stageGoals = dish => starGoalsForDish(dish)
       </div>
     </header>
 
-    <div v-if="!draft" class="kj-slot-row" role="group" aria-label="选择这一餐的餐点">
-      <span class="kj-slot-label">这一餐</span>
-      <button
-        v-for="slot in MEAL_SLOTS"
-        :key="slot.id"
-        type="button"
-        :class="['kj-slot-chip', { 'is-active': journal.mealSlot === slot.id }]"
-        :aria-pressed="journal.mealSlot === slot.id"
-        :title="slot.range"
-        @click="journal.setMealSlot(slot.id)"
-      >{{ slot.label }}</button>
-    </div>
-
     <section v-if="!draft && rank" class="kj-card kj-rank-card" aria-label="段位赛进度">
       <div class="kj-rank-main">
         <div class="kj-rank-emblem">
@@ -256,6 +384,7 @@ const stageGoals = dish => starGoalsForDish(dish)
           <span>{{ rank.stars }}★</span>
         </div>
         <div class="kj-rank-copy">
+          <span class="kj-rank-kicker">S1 闯关排位</span>
           <div class="kj-spread">
             <b>{{ rank.points }} 分</b>
             <small class="kj-muted">{{ rankLine(rank) }}</small>
@@ -264,9 +393,15 @@ const stageGoals = dish => starGoalsForDish(dish)
             <i :style="{ width: rankProgress + '%' }"></i>
           </div>
           <small class="kj-muted">{{ rank.season }} · 只升不降 · 闯关星 {{ totals.stars }}/{{ totals.max_stars }} · 再集 {{ rank.courage }}/3 餐 +1 分</small>
+          <small class="kj-rank-note">厨龄 Lv.{{ journal.summary.level.number }} {{ journal.summary.level.title }} 单独记录，不参与段位升降</small>
         </div>
       </div>
-      <button type="button" class="kj-link" @click="showRules = true">段位规则 <ChevronDown :size="14" /></button>
+      <div class="kj-rank-tools">
+        <button type="button" class="kj-soft-btn" @click="showCollection = true">
+          <BookOpen :size="14" /> 秘籍 {{ totals.secrets }}/{{ totals.secrets_total }} · 彩蛋 {{ unlockedEggs }}/{{ easterEggs.length }}
+        </button>
+        <button type="button" class="kj-link" @click="showRules = true">段位规则 <ChevronDown :size="14" /></button>
+      </div>
     </section>
 
     <p v-if="journal.finalizing" class="kj-status-banner" role="status">正在保存这一餐，请稍候…</p>
@@ -289,7 +424,7 @@ const stageGoals = dish => starGoalsForDish(dish)
       <h2>{{ celebration.headline }}</h2>
       <p class="kj-muted">{{ celebration.subline }}</p>
 
-      <div v-if="journal.feedback" :class="['kj-feedback', { 'is-levelup': journal.feedback.levelUp }]" aria-live="polite">
+      <div v-if="journal.feedback && !isQuestMeal" :class="['kj-feedback', { 'is-levelup': journal.feedback.levelUp }]" aria-live="polite">
         <template v-if="journal.feedback.levelUp">
           <span class="kj-feedback-tag">段位晋升</span>
           <strong>{{ journal.feedback.levelUp.from }} → {{ journal.feedback.levelUp.to }}</strong>
@@ -407,35 +542,6 @@ const stageGoals = dish => starGoalsForDish(dish)
         </section>
       </div>
 
-      <!-- Collectibles: secret recipes and hidden eggs -->
-      <section class="kj-collect">
-        <article class="kj-card">
-          <div class="kj-spread">
-            <span class="kj-tag"><BookOpen :size="14" /> 秘籍图鉴</span>
-            <small class="kj-muted">{{ totals.secrets }}/{{ totals.secrets_total }}</small>
-          </div>
-          <div class="kj-secret-grid">
-            <div v-for="secret in secrets" :key="secret.id" :class="['kj-secret', { 'is-locked': !secret.unlocked }]">
-              <b>{{ secret.unlocked ? secret.title : '待解锁秘籍' }}</b>
-              <p v-if="secret.unlocked">{{ secret.body }}</p>
-              <small v-else><Lock :size="12" /> {{ secret.hint }}</small>
-            </div>
-          </div>
-        </article>
-        <article class="kj-card">
-          <div class="kj-spread">
-            <span class="kj-tag"><Sparkles :size="14" /> 彩蛋</span>
-            <small class="kj-muted">{{ easterEggs.filter(egg => egg.unlocked).length }}/{{ easterEggs.length }}</small>
-          </div>
-          <div class="kj-egg-grid">
-            <div v-for="egg in easterEggs" :key="egg.id" :class="['kj-egg', { 'is-unlocked': egg.unlocked }]">
-              <b>{{ egg.unlocked ? egg.title : '???' }}</b>
-              <small>{{ egg.unlocked ? egg.description : egg.hint }}</small>
-            </div>
-          </div>
-        </article>
-      </section>
-
       <!-- Compact Manual Quick-Log -->
       <form class="kj-card kj-quick-manual" @submit.prevent="attempt(() => journal.start({ manual_name: manual.trim() }))">
         <input id="workspace-manual" v-model="manual" maxlength="80" required placeholder="做过其他菜？输入菜名直接补记一餐" aria-label="补记一道做过的菜" />
@@ -461,13 +567,19 @@ const stageGoals = dish => starGoalsForDish(dish)
         </div>
       </header>
 
-      <div v-if="abandonConfirm" class="kj-withdraw-confirm" role="alertdialog" aria-label="放弃这一餐">
-        <p>放弃这一餐？记录会撤回，不计入成长，已上传的过程照不会自动删除。</p>
-        <div class="kj-actions">
-          <button type="button" :disabled="journal.finalizing" @click="abandonDraft">确定放弃</button>
-          <button type="button" @click="abandonConfirm = false">继续做</button>
+      <Transition name="kj-pop">
+        <div v-if="abandonConfirm" class="kj-confirm-layer" @click.self="abandonConfirm = false">
+          <div class="kj-confirm-pop" role="alertdialog" aria-modal="true" aria-labelledby="kj-abandon-title">
+            <span class="kj-tag">放弃这一餐</span>
+            <h3 id="kj-abandon-title">记录会撤回，不计入成长</h3>
+            <p class="kj-muted">已上传的过程照不会自动删除；这一步可以放心重来。</p>
+            <div class="kj-actions">
+              <button type="button" class="kj-confirm-cancel" @click="abandonConfirm = false">继续做</button>
+              <button type="button" class="kj-quiet-danger" :disabled="journal.finalizing" @click="abandonDraft">确定放弃</button>
+            </div>
+          </div>
         </div>
-      </div>
+      </Transition>
 
       <!-- Multi-dish switcher -->
       <div v-if="!finishing && draft.dishes.length > 1" class="kj-chip-strip">
@@ -503,6 +615,7 @@ const stageGoals = dish => starGoalsForDish(dish)
         <div class="kj-card-meta-bar">
           <span v-if="activeSteps.length" class="kj-step-counter">第 <b>{{ activeStepIdx + 1 }}</b> / {{ activeSteps.length }} 步</span>
           <span v-else class="kj-step-counter">自由发挥模式</span>
+          <span v-if="currentStep && activeDish.completed_steps.includes(currentStep.id)" class="kj-step-done"><Check :size="13" /> 本步完成</span>
           <button v-if="activeDish.snapshot.ingredients?.length" type="button" class="kj-soft-btn" @click="showIngredients = !showIngredients">
             <UtensilsCrossed :size="14" /> {{ showIngredients ? '收起备料' : `备料 (${activeDish.snapshot.ingredients.length})` }}
           </button>
@@ -520,26 +633,41 @@ const stageGoals = dish => starGoalsForDish(dish)
           <span v-for="(s, i) in activeSteps" :key="s.id" :class="{ 'is-current': i === activeStepIdx, 'is-past': i < activeStepIdx || activeDish.completed_steps.includes(s.id) }" @click="activeStepIdx = i"></span>
         </div>
 
-        <article class="kj-card kj-step-stage">
-          <template v-if="currentStep">
-            <p class="kj-step-text">{{ currentStep.text }}</p>
-            <div v-if="currentStep.images?.length" class="kj-stage-imgs">
-              <img v-for="url in currentStep.images" :key="url" :src="url" :alt="`第${activeStepIdx + 1}步参考图`" />
-            </div>
-          </template>
-          <p v-else class="kj-step-text">这道菜没有预设步骤，按自己的节奏来，做完直接点「出锅」拍成品照吧。</p>
+        <Transition :name="stepDir > 0 ? 'kj-step-next' : 'kj-step-prev'" mode="out-in">
+          <article :key="currentStep?.id || 'free'" class="kj-card kj-step-stage">
+            <template v-if="currentStep">
+              <p class="kj-step-text">{{ currentStep.text }}</p>
+              <div v-if="stepDuration" class="kj-timer-row">
+                <button type="button" :class="['kj-timer-pill', { 'is-running': countdown?.stepId === currentStep.id }]" @click="toggleCountdown">
+                  <Clock :size="14" />
+                  <span v-if="countdown?.stepId === currentStep.id">倒计时 {{ countdownLabel }} · 点此停止</span>
+                  <span v-else>这一步约 {{ stepDuration.label }} · 开始计时</span>
+                </button>
+              </div>
+              <span v-if="stepFlash === activeDish.id + ':' + currentStep.id" class="kj-saved-flash kj-step-saved">✓ 本步完成</span>
+              <div v-if="currentStep.images?.length" class="kj-stage-imgs">
+                <img v-for="url in currentStep.images" :key="url" :src="url" :alt="`第${activeStepIdx + 1}步参考图`" />
+              </div>
+            </template>
+            <p v-else class="kj-step-text">这道菜没有预设步骤，按自己的节奏来，做完直接点「出锅」拍成品照吧。</p>
 
-          <!-- Process Photo Capture -->
-          <div class="kj-process-cam">
-            <label class="kj-cam-btn">
-              <Camera :size="16" /> 拍下这一步（过程记录）
-              <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple :disabled="!!journal.uploading || activeDish.photos.length >= 12" @change="upload($event, activeDish)" />
-            </label>
-            <div v-if="activeDish.photos.length" class="kj-mini-strip">
-              <img v-for="(url, i) in activeDish.photos" :key="url" :src="url" :alt="`过程照${i + 1}`" />
+            <!-- Process Photo Capture -->
+            <div class="kj-process-cam">
+              <div class="kj-cam-row">
+                <label class="kj-cam-btn">
+                  <Camera :size="16" /> {{ photoBusy === activeDish.id ? '上传中…' : '拍下这一步（过程记录）' }}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple :disabled="!!journal.uploading || !!photoBusy || activeDish.photos.length >= 12" @change="upload($event, activeDish)" />
+                </label>
+                <span v-if="photoFlash === activeDish.id" class="kj-saved-flash">✓ 已拍下</span>
+                <span v-else-if="photoBusy === activeDish.id" class="kj-uploading-label"><Clock :size="13" /> 正在保存过程照…</span>
+              </div>
+              <div v-if="activeDish.photos.length || photoBusy === activeDish.id" class="kj-mini-strip">
+                <img v-for="(url, i) in activeDish.photos" :key="url" :src="url" :alt="`过程照${i + 1}`" />
+                <span v-if="photoBusy === activeDish.id" class="kj-photo-skeleton" aria-label="过程照上传中"></span>
+              </div>
             </div>
-          </div>
-        </article>
+          </article>
+        </Transition>
 
         <div class="kj-stepper-bar">
           <button type="button" :disabled="activeStepIdx === 0" @click="prevStep"><ChevronLeft :size="18" /> 上一步</button>
@@ -593,6 +721,18 @@ const stageGoals = dish => starGoalsForDish(dish)
             <label>日期<input type="date" :max="today" :value="draft.cooked_on" @change="patch({ cooked_on: $event.target.value })" /></label>
             <label>这一餐的名字（可选）<input :value="draft.title" maxlength="80" placeholder="例如：周五晚上的番茄炒蛋" @input="patch({ title: $event.target.value })" /></label>
           </div>
+          <div class="kj-slot-row is-finish" role="group" aria-label="这一餐算作哪个餐点">
+            <span class="kj-slot-label">这一餐算作</span>
+            <button
+              v-for="slot in MEAL_SLOTS"
+              :key="slot.id"
+              type="button"
+              :class="['kj-slot-chip', { 'is-active': draft.meal_slot === slot.id, 'is-flash': slotFlash === slot.id }]"
+              :aria-pressed="draft.meal_slot === slot.id"
+              :title="slot.range"
+              @click="setDraftSlot(slot.id)"
+            ><Check v-if="slotFlash === slot.id" :size="12" /> {{ slot.label }}</button>
+          </div>
         </div>
 
         <article v-for="dish in draft.dishes" :key="dish.id" class="kj-card">
@@ -607,17 +747,23 @@ const stageGoals = dish => starGoalsForDish(dish)
           <label class="kj-photo-drop">
             <Camera :size="22" />
             <div>
-              <strong>拍一张成品照（或选相册）</strong>
+              <strong>{{ photoBusy === dish.id ? '正在保存成品照…' : '拍一张成品照（或选相册）' }}</strong>
               <small>过程照与成品照都会留进你的下厨记录，最多 12 张</small>
             </div>
-            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple :disabled="!!journal.uploading || dish.photos.length >= 12" @change="upload($event, dish)" />
+            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple :disabled="!!journal.uploading || !!photoBusy || dish.photos.length >= 12" @change="upload($event, dish)" />
           </label>
+          <span v-if="photoFlash === dish.id" class="kj-saved-flash">✓ 已拍下</span>
 
-          <div v-if="dish.photos.length" class="kj-photo-strip">
-            <figure v-for="(url, index) in dish.photos" :key="url">
+          <div v-if="dish.photos.length || photoBusy === dish.id" class="kj-photo-strip">
+            <figure v-for="(url, index) in dish.photos" :key="url" :class="{ 'is-cover': index === 0 }">
+              <span v-if="index === 0" class="kj-cover-badge">本餐封面</span>
               <img :src="url" :alt="`${dish.snapshot.name}照片${index + 1}`" />
-              <button type="button" @click="dishPatch(dish, { photos: dish.photos.filter((_, i) => i !== index) })">移除</button>
+              <div class="kj-photo-actions">
+                <button v-if="index !== 0" type="button" @click="setCover(dish, url)">设为封面</button>
+                <button type="button" @click="dishPatch(dish, { photos: dish.photos.filter((_, i) => i !== index) })">移除</button>
+              </div>
             </figure>
+            <span v-if="photoBusy === dish.id" class="kj-photo-skeleton is-large" aria-label="成品照上传中"></span>
           </div>
 
           <fieldset class="kj-outcomes">
@@ -650,57 +796,110 @@ const stageGoals = dish => starGoalsForDish(dish)
       </div>
     </fieldset>
 
-    <!-- Stage briefing: story, goals, secret and the final go -->
-    <div v-if="briefing" class="kj-modal" @click.self="briefing = null">
-      <article class="kj-card kj-briefing" role="dialog" aria-modal="true" aria-labelledby="kj-brief-title">
-        <button type="button" class="kj-icon-btn kj-modal-close" aria-label="关闭" @click="briefing = null"><X :size="18" /></button>
-        <span class="kj-tag">{{ briefing.emoji }} 第 {{ briefing.chapter_number }} 章 · {{ briefing.chapter_title }}</span>
-        <h2 id="kj-brief-title">{{ briefing.name }}</h2>
-        <p class="kj-brief-story">{{ briefing.story || briefing.tip }}</p>
-        <div class="kj-brief-facts">
-          <span><Clock :size="14" /> 约 {{ briefing.minutes }} 分钟</span>
-          <span><Star :size="14" /> 难度 {{ '★'.repeat(briefing.difficulty || 1) }}</span>
-          <span><Trophy :size="14" /> 最高 {{ briefing.stars || 0 }}/3 星</span>
-        </div>
-        <h3>本关目标</h3>
-        <ul class="kj-goal-list">
-          <li v-for="rule in QUEST_STAR_RULES" :key="rule.id">
-            <span class="kj-goal-dot"></span>
-            <span><b>{{ rule.title }}</b><small>{{ rule.detail }}</small></span>
-          </li>
-        </ul>
-        <p v-if="briefing.secret_unlocked" class="kj-secret-hint"><BookOpen :size="14" /> 已解锁秘籍：{{ briefing.secret }}</p>
-        <p v-else class="kj-muted">做到 3 星，会解锁这道菜的独门秘籍。</p>
-        <div class="kj-actions">
-          <button type="button" @click="briefing = null">再想想</button>
-          <button type="button" class="kj-primary" :disabled="journal.finalizing" @click="startBriefing"><Flame :size="15" /> 开火，开始闯关</button>
-        </div>
-      </article>
-    </div>
+    <!-- Stage briefing: story, goals, meal slot and the final go -->
+    <Transition name="kj-modal">
+      <div v-if="briefing" class="kj-modal" @click.self="briefing = null">
+        <article class="kj-card kj-briefing" role="dialog" aria-modal="true" aria-labelledby="kj-brief-title">
+          <button type="button" class="kj-icon-btn kj-modal-close" aria-label="关闭" @click="briefing = null"><X :size="18" /></button>
+          <span class="kj-tag">{{ briefing.emoji }} 第 {{ briefing.chapter_number }} 章 · {{ briefing.chapter_title }}</span>
+          <h2 id="kj-brief-title">{{ briefing.name }}</h2>
+          <p class="kj-brief-story">{{ briefing.story || briefing.tip }}</p>
+          <div class="kj-brief-facts">
+            <span><Clock :size="14" /> 约 {{ briefing.minutes }} 分钟</span>
+            <span><Star :size="14" /> 难度 {{ '★'.repeat(briefing.difficulty || 1) }}</span>
+            <span><Trophy :size="14" /> 最高 {{ briefing.stars || 0 }}/3 星</span>
+          </div>
+          <h3>这一餐算作</h3>
+          <div class="kj-slot-row is-compact" role="group" aria-label="选择这一餐的餐点">
+            <button
+              v-for="slot in MEAL_SLOTS"
+              :key="slot.id"
+              type="button"
+              :class="['kj-slot-chip', { 'is-active': journal.mealSlot === slot.id, 'is-flash': slotFlash === slot.id }]"
+              :aria-pressed="journal.mealSlot === slot.id"
+              :title="slot.range"
+              @click="chooseSlot(slot.id)"
+            ><Check v-if="slotFlash === slot.id" :size="12" /> {{ slot.label }}</button>
+          </div>
+          <h3>本关目标</h3>
+          <ul class="kj-goal-list">
+            <li v-for="rule in QUEST_STAR_RULES" :key="rule.id">
+              <span class="kj-goal-dot"></span>
+              <span><b>{{ rule.title }}</b><small>{{ rule.detail }}</small></span>
+            </li>
+          </ul>
+          <p v-if="briefing.secret_unlocked" class="kj-secret-hint"><BookOpen :size="14" /> 已解锁秘籍：{{ briefing.secret }}</p>
+          <p v-else class="kj-muted">做到 3 星，会解锁这道菜的独门秘籍。</p>
+          <div class="kj-actions">
+            <button type="button" @click="briefing = null">再想想</button>
+            <button type="button" class="kj-primary" :disabled="journal.finalizing" @click="startBriefing"><Flame :size="15" /> 开火，开始闯关</button>
+          </div>
+        </article>
+      </div>
+    </Transition>
+
+    <!-- Collectibles: secret recipes and hidden eggs -->
+    <Transition name="kj-modal">
+      <div v-if="showCollection" class="kj-modal" @click.self="showCollection = false">
+        <article class="kj-card kj-collection" role="dialog" aria-modal="true" aria-labelledby="kj-collection-title">
+          <button type="button" class="kj-icon-btn kj-modal-close" aria-label="关闭" @click="showCollection = false"><X :size="18" /></button>
+          <span class="kj-tag"><BookOpen :size="14" /> 灶台图鉴</span>
+          <h2 id="kj-collection-title">秘籍与彩蛋</h2>
+          <p class="kj-muted">每关 3 星解锁一条秘籍；日常下厨里还藏着 8 枚彩蛋。</p>
+          <div class="kj-spread">
+            <h3><BookOpen :size="15" /> 秘籍 {{ totals.secrets }}/{{ totals.secrets_total }}</h3>
+            <small class="kj-muted">做到 3 星即可点亮</small>
+          </div>
+          <div class="kj-secret-grid">
+            <div v-for="secret in secrets" :key="secret.id" :class="['kj-secret', { 'is-locked': !secret.unlocked }]">
+              <b>{{ secret.unlocked ? secret.title : '待解锁秘籍' }}</b>
+              <p v-if="secret.unlocked">{{ secret.body }}</p>
+              <small v-else><Lock :size="12" /> {{ secret.hint }}</small>
+            </div>
+          </div>
+          <div class="kj-spread">
+            <h3><Sparkles :size="15" /> 彩蛋 {{ unlockedEggs }}/{{ easterEggs.length }}</h3>
+            <small class="kj-muted">真实做过才会亮起</small>
+          </div>
+          <div class="kj-egg-grid">
+            <div v-for="egg in easterEggs" :key="egg.id" :class="['kj-egg', { 'is-unlocked': egg.unlocked }]">
+              <b>{{ egg.unlocked ? egg.title : '???' }}</b>
+              <small>{{ egg.unlocked ? egg.description : egg.hint }}</small>
+            </div>
+          </div>
+        </article>
+      </div>
+    </Transition>
 
     <!-- Rank rules -->
-    <div v-if="showRules" class="kj-modal" @click.self="showRules = false">
-      <article class="kj-card kj-rules" role="dialog" aria-modal="true" aria-labelledby="kj-rules-title">
-        <button type="button" class="kj-icon-btn kj-modal-close" aria-label="关闭" @click="showRules = false"><X :size="18" /></button>
-        <span class="kj-tag"><Award :size="14" /> 段位赛</span>
-        <h2 id="kj-rules-title">像打排位一样，慢慢变强</h2>
-        <p class="kj-muted">{{ RANK_RULE }}</p>
-        <div class="kj-tier-list">
-          <div v-for="tier in rankTiers(rank)" :key="tier.id" :class="['kj-tier', { 'is-current': rank?.tier === tier.id }]">
-            <b>{{ tier.title }}</b>
-            <small>{{ tier.min }} 分起</small>
+    <Transition name="kj-modal">
+      <div v-if="showRules" class="kj-modal" @click.self="showRules = false">
+        <article class="kj-card kj-rules" role="dialog" aria-modal="true" aria-labelledby="kj-rules-title">
+          <button type="button" class="kj-icon-btn kj-modal-close" aria-label="关闭" @click="showRules = false"><X :size="18" /></button>
+          <span class="kj-tag"><Award :size="14" /> 段位赛</span>
+          <h2 id="kj-rules-title">像打排位一样，慢慢变强</h2>
+          <p class="kj-muted">{{ RANK_RULE }}</p>
+          <div class="kj-tier-list">
+            <div v-for="tier in rankTiers(rank)" :key="tier.id" :class="['kj-tier', { 'is-current': rank?.tier === tier.id }]">
+              <b>{{ tier.title }}</b>
+              <small>{{ tier.min }} 分起</small>
+            </div>
           </div>
-        </div>
-        <h3>星星怎么拿</h3>
-        <ul class="kj-goal-list">
-          <li v-for="rule in QUEST_STAR_RULES" :key="rule.id">
-            <span class="kj-goal-dot"></span>
-            <span><b>{{ rule.title }}</b><small>{{ rule.detail }}</small></span>
-          </li>
-        </ul>
-        <p class="kj-muted">每章 3 关，每关 3 星。得到 3 星会解锁秘籍；章内拿满 3 星，下一章才会亮起。</p>
-      </article>
-    </div>
+          <h3>星星怎么拿</h3>
+          <ul class="kj-goal-list">
+            <li v-for="rule in QUEST_STAR_RULES" :key="rule.id">
+              <span class="kj-goal-dot"></span>
+              <span><b>{{ rule.title }}</b><small>{{ rule.detail }}</small></span>
+            </li>
+          </ul>
+          <p class="kj-muted">每章 3 关，每关 3 星。得到 3 星会解锁秘籍；章内拿满 3 星，下一章才会亮起。</p>
+        </article>
+      </div>
+    </Transition>
+
+    <Transition name="kj-toast">
+      <div v-if="toast" class="kj-toast" role="status" aria-live="polite">{{ toast }}</div>
+    </Transition>
 
     <CookingRecordDetail :journal="journal" :record="detail" @close="detail = null" @cook="detail = null" />
   </section>

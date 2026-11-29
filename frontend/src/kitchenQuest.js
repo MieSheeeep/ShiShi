@@ -165,6 +165,54 @@ export function formatElapsed(seconds = 0) {
   return `${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`
 }
 
+/** Real elapsed seconds from the server-owned session start, so refresh does not reset the timer. */
+export function elapsedSince(startedAt, now = Date.now()) {
+  const started = Date.parse(startedAt || '')
+  if (!Number.isFinite(started)) return 0
+  return Math.max(0, Math.floor((Number(now) - started) / 1000))
+}
+
+/** Move a chosen photo to photos[0]; recordPhoto() and the calendar already treat that as the cover. */
+export function movePhotoToCover(photos, url) {
+  const list = Array.isArray(photos) ? photos : []
+  const index = list.indexOf(url)
+  if (!url || index < 0) return list
+  return [url, ...list.filter((_, itemIndex) => itemIndex !== index)]
+}
+
+const CN_DIGITS = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 }
+
+function chineseNumber(value) {
+  if (value === '半') return 0.5
+  if (/^\d+(?:\.\d+)?$/.test(value)) return Number(value)
+  if (!value.includes('十')) return CN_DIGITS[value] ?? NaN
+  const [left, right] = value.split('十')
+  const tens = left ? CN_DIGITS[left] : 1
+  const ones = right ? CN_DIGITS[right] : 0
+  return Number.isFinite(tens) && Number.isFinite(ones) ? tens * 10 + ones : NaN
+}
+
+/**
+ * Pull a cookable duration out of a step sentence: "焯水 1 分钟", "小火煎 2 分钟", "慢炖 50 分钟".
+ * Returns the first explicit duration; a bare "分" is treated as minutes.
+ */
+export function parseStepDuration(text = '') {
+  const source = String(text)
+  const match = source.match(/(半|(?:\d+(?:\.\d+)?)|[一二两三四五六七八九十]+)\s*(?:个)?\s*(小时|钟头|分钟|分|秒钟|秒)/)
+  if (!match) return null
+  const amount = chineseNumber(match[1])
+  if (!Number.isFinite(amount) || amount <= 0) return null
+  const unit = match[2]
+  const seconds = Math.round(amount * (unit === '小时' || unit === '钟头' ? 3600 : unit === '秒钟' || unit === '秒' ? 1 : 60))
+  if (seconds > 6 * 3600) return null
+  const readable = seconds >= 3600 && seconds % 3600 === 0
+    ? `${seconds / 3600} 小时`
+    : seconds >= 60 && seconds % 60 === 0
+      ? `${seconds / 60} 分钟`
+      : `${seconds} 秒`
+  return { seconds, label: readable, source: match[0].trim() }
+}
+
 export function blindBoxOptions(quest) {
   return quest?.blind_box?.options || []
 }

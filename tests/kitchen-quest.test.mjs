@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 
 import {
   buildQuestView, allStages, stageById, stageForDish, starGoalsForDish, noteLength,
-  starPips, rankLine, questAwards, hasAwards, cheerFor, formatElapsed, blindBoxOptions
+  starPips, rankLine, questAwards, hasAwards, cheerFor, formatElapsed, blindBoxOptions,
+  parseStepDuration, elapsedSince, movePhotoToCover
 } from '../frontend/src/kitchenQuest.js'
 
 const serverQuest = {
@@ -84,4 +85,31 @@ test('cheer and elapsed helpers stay deterministic and readable', () => {
   assert.equal(formatElapsed(0), '00:00')
   assert.equal(formatElapsed(125), '02:05')
   assert.equal(rankLine({ title: '白银', stars: 2, remaining: 3, next_title: '黄金' }), '白银 2 星 · 再 3 分到 黄金')
+})
+
+test('elapsedSince uses the persisted session start instead of the mount time', () => {
+  const started = '2026-11-29T04:00:00+00:00'
+  assert.equal(elapsedSince(started, Date.parse('2026-11-29T04:02:05+00:00')), 125)
+  assert.equal(elapsedSince('', 1), 0)
+  assert.equal(elapsedSince('not-a-date', 1), 0)
+  assert.equal(elapsedSince('2026-11-29T04:00:00+00:00', Date.parse('2026-11-29T03:59:00+00:00')), 0)
+})
+
+test('parseStepDuration recognises practical step timings', () => {
+  assert.deepEqual(parseStepDuration('焯水 1 分钟捞出'), { seconds: 60, label: '1 分钟', source: '1 分钟' })
+  assert.equal(parseStepDuration('小火煎 2 分钟').seconds, 120)
+  assert.equal(parseStepDuration('慢炖五十分钟').seconds, 3000)
+  assert.equal(parseStepDuration('再焖半小时').seconds, 1800)
+  assert.equal(parseStepDuration('水开后再煮 30 秒').seconds, 30)
+  assert.equal(parseStepDuration('翻炒均匀即可'), null)
+  assert.equal(parseStepDuration(''), null)
+})
+
+test('movePhotoToCover promotes the chosen photo without dropping the others', () => {
+  const photos = ['/a.jpg', '/b.jpg', '/c.jpg']
+  assert.deepEqual(movePhotoToCover(photos, '/c.jpg'), ['/c.jpg', '/a.jpg', '/b.jpg'])
+  assert.deepEqual(movePhotoToCover(photos, '/b.jpg'), ['/b.jpg', '/a.jpg', '/c.jpg'])
+  assert.deepEqual(movePhotoToCover(photos, '/missing.jpg'), photos)
+  assert.deepEqual(movePhotoToCover(['/a.jpg', '/a.jpg'], '/a.jpg'), ['/a.jpg', '/a.jpg'])
+  assert.deepEqual(movePhotoToCover(null, '/a.jpg'), [])
 })

@@ -75,11 +75,15 @@ Vue 3 · FastAPI · SQLite · 多账号本地部署
 
 三章九关都有独立故事、备料和步骤。开始前先看本关目标，做菜时顶部计时、显示鼓励语和当前关卡目标，步骤可以卡片步进或全览切换，过程照和成品照都会保存。完成一餐按「完成、做成、照片 + 8 字心得」结算 1–3 星，3 星解锁该关秘籍，章内集星点亮下一章。
 
+答辩前精修了首屏密度、计时持久化、弹层可访问性和即时反馈：餐点选择收进关卡说明与收尾页，刷新后计时不归零，关卡说明/段位规则/图鉴支持 Esc 与锁滚动，勾步骤、拍照、设封面都有 `✓` 反馈。步骤里带「焯水 1 分钟」这类时长时可以一键倒计时，收尾可把任意过程照设为封面。
+
 ![厨房闯关、星级与秘籍图鉴](docs/screenshots/kitchen-quest-desktop.png)
 
-![开火前的关卡说明](docs/screenshots/kitchen-quest-briefing.png)
+![开火前的关卡说明与餐点选择](docs/screenshots/kitchen-quest-briefing.png)
 
 ![完成后的星级、段位、秘籍与彩蛋结算](docs/screenshots/kitchen-quest-celebration.png)
+
+![秘籍与彩蛋图鉴](docs/screenshots/kitchen-quest-collection.png)
 
 <img src="docs/screenshots/kitchen-quest-mobile.png" alt="手机端厨房闯关" width="390" />
 
