@@ -168,7 +168,7 @@ def backfill_season_tags(engine):
             ids = {name: _tag(db, group['id'], name, user_id)['id'] for name in SEASONS}
             for row in db.execute(text('SELECT id,body FROM recipes WHERE user_id=:user_id'), {'user_id': user_id}).all():
                 body = json.loads(row.body)
-                if body.get('source', {}).get('author') != '食拾示例':
+                if body.get('source', {}).get('author') not in ('食拾示例', '掌勺计划示例'):
                     continue
                 tid = ids.get(seasons.get(body.get('name')))
                 if tid and tid not in body.get('tag_ids', []):
@@ -182,7 +182,7 @@ def backfill_demo_covers(engine):
     with engine.begin() as db:
         for row in db.execute(text('SELECT id,body FROM recipes')):
             body = json.loads(row.body)
-            if body.get('cover') or body.get('source', {}).get('author') != '食拾示例':
+            if body.get('cover') or body.get('source', {}).get('author') not in ('食拾示例', '掌勺计划示例'):
                 continue
             cover = covers.get(body.get('name'))
             if not cover:

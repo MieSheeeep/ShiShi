@@ -7,4 +7,4 @@ def examples():
         ('南瓜小米粥','🥣','早餐','秋天','35','2人份','/api/demo/pumpkin-millet-porridge.jpg',[('南瓜','200克'),('小米','100克'),('水','1000毫升')],['小米淘洗，南瓜去皮切小块。','锅中加水煮开，加入小米和南瓜。','转小火煮至软糯，期间搅拌防止粘底。']),
         ('清爽黄瓜拌豆腐','🥒','轻食','夏天','10','2人份','/api/demo/cucumber-tofu-salad.jpg',[('黄瓜','1根'),('豆腐','200克'),('生抽','1勺'),('香油','少许')],['豆腐切块，沸水焯熟后放凉。','黄瓜洗净切块，与豆腐放入碗中。','加入生抽和香油，轻轻拌匀。']),
     ]
-    return [dict(name=n,emoji=e,tags=[{'name':tag},{'group':'四季','name':season}],minutes=t,servings=s,cover=cover,author='食拾示例',source='',notes='内置演示食谱，可编辑或删除。',ingredients=[dict(name=a,amount=b,kind='调料' if a in ['盐','油','生抽','香油','黑胡椒'] else '食材') for a,b in ing],steps=steps) for n,e,tag,season,t,s,cover,ing,steps in rows]
+    return [dict(name=n,emoji=e,tags=[{'name':tag},{'group':'四季','name':season}],minutes=t,servings=s,cover=cover,author='掌勺计划示例',source='',notes='内置演示食谱，可编辑或删除。',ingredients=[dict(name=a,amount=b,kind='调料' if a in ['盐','油','生抽','香油','黑胡椒'] else '食材') for a,b in ing],steps=steps) for n,e,tag,season,t,s,cover,ing,steps in rows]

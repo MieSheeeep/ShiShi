@@ -58,7 +58,7 @@ export async function renderMonthlyPoster({ label = '', cookedDays = 0, meals = 
 
   ctx.fillStyle = '#6d7a5f'
   ctx.font = '600 18px "Noto Serif SC", Georgia, serif'
-  ctx.fillText('SHI SHI · 食拾', 56, 92)
+  ctx.fillText('CHEF PLAN · 掌勺计划', 56, 92)
 
   ctx.fillStyle = '#2b3327'
   ctx.font = '700 46px "Noto Serif SC", Georgia, serif'

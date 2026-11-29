@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 食拾生产数据热备份脚本（SQLite + 媒体图片目录）
+# 掌勺计划生产数据热备份脚本（SQLite + 媒体图片目录）
 #
 # 用法：
 #   chmod +x deploy/backup.sh

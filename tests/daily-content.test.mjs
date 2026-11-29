@@ -26,7 +26,7 @@ test('collecting a curated recipe creates an independent editable V2 document',(
   draft.steps.reverse();draft.ingredients[0].name='修改'
   assert.equal(JSON.stringify(edition),before)
   assert.equal(draft.source.url,'')
-  assert.ok(draft.notes.includes('食拾'))
+  assert.ok(draft.notes.includes('掌勺计划'))
 })
 
 test('each published edition carries its own sourced solar-term diary into the collection',()=>{

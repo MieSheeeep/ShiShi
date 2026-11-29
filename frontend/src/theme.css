@@ -49,6 +49,16 @@ h1, h2, .card-title h3 {
 .brand, .page-heading h1, .section-title h2, .card-title h3, .modal h2, .match-item h3 {
   color: var(--ink);
 }
+.sidebar .brand {
+  padding-left: 6px;
+  gap: 10px;
+  font-size: 24px;
+  letter-spacing: 2px;
+  white-space: nowrap;
+}
+.sidebar .brand small {
+  letter-spacing: 2.5px;
+}
 .brand-symbol {
   background: var(--ink);
   color: var(--surface);

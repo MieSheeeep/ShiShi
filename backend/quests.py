@@ -199,7 +199,7 @@ def quest_snapshot(stage_id):
     document = {
         'schema_version': 2,
         'name': stage['name'],
-        'source': {'platform': 'shishi', 'url': '', 'author': '食拾',
+        'source': {'platform': 'shishi', 'url': '', 'author': '掌勺计划',
                    'original_text': stage['story'], 'original_images': []},
         'minutes': str(stage['minutes']),
         'servings': '1-2 人',

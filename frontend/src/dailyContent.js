@@ -63,11 +63,11 @@ export const editions=[
 
 export function editionDraft(edition) {
   const images=edition.image?[edition.image]:[]
-  const diary=edition.diary?`节气日记 · ${edition.diary.term} · ${edition.diary.title}\n${edition.diary.text}\n${edition.diary.background}\n${edition.diary.reference.title} ${edition.diary.reference.url}\n日记文字：食拾原创` : ''
+  const diary=edition.diary?`节气日记 · ${edition.diary.term} · ${edition.diary.title}\n${edition.diary.text}\n${edition.diary.background}\n${edition.diary.reference.title} ${edition.diary.reference.url}\n日记文字：掌勺计划原创` : ''
   return {schema_version:2,name:edition.name,emoji:edition.emoji,minutes:edition.minutes,servings:edition.servings,
-    source:{platform:'manual',url:'',author:'食拾精选',original_text:[diary,edition.culture].filter(Boolean).join('\n\n'),original_images:[...images]},images,
+    source:{platform:'manual',url:'',author:'掌勺计划精选',original_text:[diary,edition.culture].filter(Boolean).join('\n\n'),original_images:[...images]},images,
     tags:edition.tags.map(name=>({name,group:'我的分类'})),
     ingredients:edition.ingredients.map(([name,amount])=>({id:newId(),name,amount,kind:['油','盐','姜'].includes(name)?'调料':'食材'})),
     steps:edition.steps.map(text=>({id:newId(),text,images:[]})),
-    notes:`食拾每日精选 · ${edition.date} · 家常示范做法${diary?'\n\n'+diary:''}\n\n搭配：${edition.pairing}\n\n${edition.cultureTitle}：${edition.culture}${edition.references.length?'\n\n文化资料：\n'+edition.references.map(r=>r.title+' '+r.url).join('\n'):''}`}
+    notes:`掌勺计划每日精选 · ${edition.date} · 家常示范做法${diary?'\n\n'+diary:''}\n\n搭配：${edition.pairing}\n\n${edition.cultureTitle}：${edition.culture}${edition.references.length?'\n\n文化资料：\n'+edition.references.map(r=>r.title+' '+r.url).join('\n'):''}`}
 }

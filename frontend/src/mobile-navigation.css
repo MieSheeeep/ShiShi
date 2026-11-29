@@ -9,9 +9,9 @@
     border-bottom: 1px solid var(--border);
   }
 
-  .sidebar .brand { padding: 0; font-size: 25px; }
-  .sidebar .brand-symbol { width: 34px; height: 38px; }
-  .sidebar .brand small { font-size: 7px; margin-top: 2px; }
+  .sidebar .brand { padding: 0; gap: 9px; font-size: 20px; letter-spacing: 1.5px; }
+  .sidebar .brand-symbol { width: 34px; height: 38px; flex-shrink: 0; }
+  .sidebar .brand small { font-size: 7px; letter-spacing: 2px; margin-top: 2px; }
   .sidebar { position: relative; }
   .mobile-profile {
     display: flex;
@@ -24,7 +24,7 @@
     z-index: 16;
   }
   .mobile-nickname {
-    max-width: 110px;
+    max-width: 88px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

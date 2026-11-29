@@ -19,7 +19,7 @@ def local_images(urls):
         editorial=re.fullmatch(r'/editorial/([a-z0-9-]+\.(?:png|webp|jpg))',url)
         return bool(editorial and (Path(__file__).resolve().parents[1]/'frontend'/'public'/'editorial'/editorial[1]).is_file())
     if len(urls)>48 or any(not allowed(u) for u in urls):
-        raise ValueError('图片必须是食拾已保存的本地图片')
+        raise ValueError('图片必须是掌勺计划已保存的本地图片')
     return urls
 
 def normalize_document(value):

@@ -97,7 +97,7 @@ onBeforeUnmount(() => {
             <h3>{{ opened.cultureTitle }}</h3>
             <p>{{ opened.culture }}</p>
             <a v-for="source in opened.references" :key="source.url" :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.title }}<ArrowUpRight :size="13" /></a>
-            <small v-if="!opened.references.length">食拾原创餐桌随记</small>
+            <small v-if="!opened.references.length">掌勺计划原创餐桌随记</small>
           </section>
           <button class="primary wide" @click="collect"><BookmarkPlus :size="17" />编辑并收藏这道菜<ArrowRight :size="16" /></button>
         </template>

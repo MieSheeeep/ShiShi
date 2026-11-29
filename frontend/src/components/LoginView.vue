@@ -28,7 +28,7 @@ async function submit(){
 <template>
 <div class="auth-screen">
   <section class="auth-card">
-    <div class="auth-brand"><span class="auth-symbol"><Leaf :size="24"/></span><div>食拾<small>SHI SHI</small></div></div>
+    <div class="auth-brand"><span class="auth-symbol"><Leaf :size="24"/></span><div>掌勺计划<small>CHEF PLAN</small></div></div>
     <div class="eyebrow">YOUR PRIVATE KITCHEN</div>
     <h1>{{register?'开一间自己的小厨房':'欢迎回到小厨房'}}</h1>
     <p class="muted">{{register?'注册后即可收藏食谱、整理食材和合并采购清单。':'登录后继续整理你的食谱、标签和采购清单。'}}</p>

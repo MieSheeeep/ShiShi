@@ -1,4 +1,4 @@
-"""食拾接口：账号鉴权与按用户隔离的食谱管理。
+"""掌勺计划接口：账号鉴权与按用户隔离的食谱管理。
 
 所有 /api 业务接口都需要 ``Authorization: Bearer <token>``；账号与登录相关接口除外。
 接口约定见 docs/api.md。
@@ -32,7 +32,7 @@ def configure_sqlite(dbapi_connection, _connection_record):
 
 
 store.initialize(engine)
-app = FastAPI(title='食拾 · 个人食谱管理', description='账号登录后管理自己的食谱、标签、常备食材与采购清单。')
+app = FastAPI(title='掌勺计划 · 个人食谱管理', description='账号登录后管理自己的食谱、标签、常备食材与采购清单。')
 
 
 class Credentials(BaseModel):
