@@ -1,5 +1,4 @@
 import { defaultMealSlot } from './mealSlots.js'
-import { COOKING_LEVELS } from './cookingLevels.js'
 
 export const effectiveDishes = record => (record?.dishes || []).filter(d => ['success','practice'].includes(d.outcome))
 export const recordPhoto = record => effectiveDishes(record).flatMap(d=>d.photos || [])[0] || ''
@@ -189,21 +188,20 @@ export function buildCelebration(record, summary = {}, options = {}) {
   return pool[(record?.id || 0) % pool.length]
 }
 const copy = value => JSON.parse(JSON.stringify(value))
-const blankSummary = () => ({meals:0,dishes:0,level:{number:1,title:'初入厨房',remaining:1,next_at:1},achievements:[],repertoire:[]})
+const blankSummary = () => ({meals:0,dishes:0,level:{tier:'bronze',title:'青铜',stars:1,stars_max:5,points:0,next_title:'白银',next_at:3,remaining:3,progress:0,tiers:[]},achievements:[],repertoire:[]})
 const initial = () => ({accountId:null,draft:null,drafts:[],records:[],total:0,page:1,summary:blankSummary(),quest:null,loading:false,saving:false,finalizing:false,uploading:0,error:'',conflict:null,lastCompleted:null,recentRecord:null,feedback:null,mealSlot:defaultMealSlot()})
 const mergePatch = (a,b) => ({...a,...b,...((a?.dishes||b.dishes)?{dishes:[...new Map([...(a?.dishes||[]),...(b.dishes||[])].map(d=>[d.id,{...(a?.dishes||[]).find(x=>x.id===d.id),...d}])).values()]}:{})})
 const applyLocal = (record,patch) => {for(const [key,value] of Object.entries(patch)){if(key==='dishes'){for(const d of value){const target=record.dishes.find(x=>x.id===d.id);if(target)Object.assign(target,copy(d))}}else record[key]=copy(value)}}
 
-// 收尾时的即时反馈：本餐加了几星、是否升段、还差几餐到下一段。
-export function levelFeedback(before, after, meals = 0) {
+// 收尾时的即时反馈：本餐加了几星、是否升段、还差几分到下一段。
+export function levelFeedback(before, after) {
   if (!before || !after) return null
-  const levelUp = (after.number || 1) > (before.number || 1)
-  const next = COOKING_LEVELS.find(level => level.minMeals > meals) || null
+  const levelUp = (after.tier || '') !== (before.tier || '')
   return {
-    meals, title: after.title, star: after.star || 1, tier: after.tier,
-    starGained: levelUp ? 0 : Math.max(0, (after.star || 1) - (before.star || 1)),
+    title: after.title, stars: after.stars || 1, tier: after.tier,
+    starGained: levelUp ? 0 : Math.max(0, (after.stars || 1) - (before.stars || 1)),
     levelUp: levelUp ? { from: before.title, to: after.title } : null,
-    nextTitle: next?.title || null,
+    nextTitle: after.next_title || null,
     remaining: after.remaining || 0
   }
 }
@@ -243,7 +241,7 @@ export function createJournal(request, reactive = value=>value) {
     },
     async retry(id=state.conflict?.id||state.draft?.id){requireEditable();if(state.conflict)throw new Error(state.error);const payload=dirty.get(id);if(payload)return state.patch(payload,id);state.error=''},
     async resolveConflict(choice){requireEditable();const id=state.conflict?.id;if(!id)return;const e=epoch,payload=copy(dirty.get(id)||{});const server=await request('/cooking-sessions/'+id);if(!alive(e))return null;state.conflict=null;state.error='';versions.set(id,server.version);if(choice==='retry')return state.patch(payload,id);dirty.delete(id);const restored=remember(server);if(state.draft?.id===id)state.draft=restored;upsert(restored);return restored},
-    complete(){if(completing)return completing;if(starting)return Promise.reject(new Error('正在切换草稿，请稍候再保存这一餐。'));const e=epoch,id=state.draft?.id;if(!id)return Promise.reject(new Error('没有进行中的一餐'));if(state.uploading)return Promise.reject(new Error('照片仍在上传，请稍候'));state.finalizing=true;completing=(async()=>{try{await queue;if(!alive(e))return null;if(dirty.has(id))throw new Error('还有输入尚未保存，请先重试保存。');if(state.conflict)throw new Error(state.error);state.saving=true;const before=state.summary?.level;const result=await request(`/cooking-sessions/${id}/complete`,'POST',{version:versions.get(id)});if(!alive(e))return null;remember(result);dirty.delete(id);state.draft=null;state.lastCompleted=result;state.drafts=state.drafts.filter(r=>r.id!==id);state.error='';await refresh();if(alive(e))state.feedback=levelFeedback(before,state.summary?.level,state.summary?.meals);return result}catch(error){return fail(error,e,id)}finally{if(alive(e)){state.saving=false;state.finalizing=false;completing=null}}})();return completing},
+    complete(){if(completing)return completing;if(starting)return Promise.reject(new Error('正在切换草稿，请稍候再保存这一餐。'));const e=epoch,id=state.draft?.id;if(!id)return Promise.reject(new Error('没有进行中的一餐'));if(state.uploading)return Promise.reject(new Error('照片仍在上传，请稍候'));state.finalizing=true;completing=(async()=>{try{await queue;if(!alive(e))return null;if(dirty.has(id))throw new Error('还有输入尚未保存，请先重试保存。');if(state.conflict)throw new Error(state.error);state.saving=true;const before=state.summary?.level;const result=await request(`/cooking-sessions/${id}/complete`,'POST',{version:versions.get(id)});if(!alive(e))return null;remember(result);dirty.delete(id);state.draft=null;state.lastCompleted=result;state.drafts=state.drafts.filter(r=>r.id!==id);state.error='';await refresh();if(alive(e))state.feedback=levelFeedback(before,state.summary?.level);return result}catch(error){return fail(error,e,id)}finally{if(alive(e)){state.saving=false;state.finalizing=false;completing=null}}})();return completing},
     async withdraw(id,version){requireEditable();const e=epoch;try{await queue;if(!alive(e))return null;const result=await request(`/cooking-sessions/${id}/withdraw`,'POST',{version:versions.get(id)||version});if(!alive(e))return null;cache.delete(id);dirty.delete(id);if(state.draft?.id===id)state.draft=null;state.feedback=null;await refresh();return result}catch(error){return fail(error,e,id)}},
     async uploadPhoto(file){requireEditable();const e=epoch;state.uploading++;try{const form=new FormData();form.append('file',file);const result=await request('/media','POST',form);return alive(e)?result.url:null}catch(error){return fail(error,e)}finally{if(alive(e))state.uploading--}},
   })

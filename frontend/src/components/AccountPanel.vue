@@ -1,39 +1,58 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Check, KeyRound, LogOut, ShieldAlert, UserRound, X } from 'lucide-vue-next'
 import { api, clearToken } from '../recipeEditing'
 import { AI_PROVIDERS } from '../aiProviders'
-import { COOKING_LEVELS, STARS_PER_TIER, levelProgress } from '../cookingLevels'
+import { RANK_RULE, rankTiers } from '../kitchenQuest'
+import { notify } from '../toast'
 import XhsLogin from './XhsLogin.vue'
 
-const props = defineProps({ username: String, nickname: String, avatar: String, level: Object, meals: Number, percentile: Object, initialTab: { type: String, default: 'account' } })
+const props = defineProps({ username: String, nickname: String, avatar: String, level: Object, meals: Number, initialTab: { type: String, default: 'account' } })
 const emit = defineEmits(['close', 'logout', 'avatar-changed', 'nickname-changed'])
 
 const base = ref(''), model = ref(''), key = ref(''), hint = ref(''), picked = ref('')
 const aiBusy = ref(false), testing = ref(false), aiError = ref(''), aiOk = ref('')
 
 const oldPassword = ref(''), newPassword = ref(''), confirmPassword = ref('')
-const passwordBusy = ref(false), passwordError = ref(''), passwordOk = ref('')
+const passwordBusy = ref(false), passwordError = ref('')
 
 const deletePassword = ref(''), deleteBusy = ref(false), deleteError = ref(''), deleteConfirm = ref(false)
 
 const tab = ref(props.initialTab === 'settings' ? 'settings' : 'account')
 const levelOpen = ref(false)
-const progress = computed(() => levelProgress(props.meals || 0))
-const tier = computed(() => COOKING_LEVELS.find(item => item.id === (props.level?.tier || progress.value.current.id)) || COOKING_LEVELS[0])
-const stars = computed(() => props.level?.star || progress.value.star)
-const badgeStars = computed(() => stars.value > STARS_PER_TIER ? '★' + stars.value : '★'.repeat(stars.value))
+const LEVEL_CHARS = { bronze: '青', silver: '银', gold: '金', platinum: '铂', diamond: '钻', star: '耀', king: '王' }
+const ladder = computed(() => rankTiers(props.level))
+const tier = computed(() => {
+  const found = ladder.value.find(item => item.id === (props.level?.tier || 'bronze')) || ladder.value[0]
+  return { ...found, char: LEVEL_CHARS[found.id] || found.title.slice(0, 1) }
+})
+const stars = computed(() => props.level?.stars || 1)
+const badgeStars = computed(() => stars.value > 5 ? '★' + stars.value : '★'.repeat(stars.value))
+const points = computed(() => props.level?.points || 0)
+const progress = computed(() => ({
+  percent: props.level?.progress ?? 0,
+  text: props.level?.next_title ? `再 ${props.level.remaining} 分升到「${props.level.next_title}」` : '王者星数不封顶，继续累积'
+}))
+const levelRule = computed(() => props.level?.rule || RANK_RULE)
 
 const nickname = ref(props.nickname || '')
-const nicknameBusy = ref(false), nicknameError = ref(''), nicknameOk = ref('')
+const nicknameBusy = ref(false), nicknameError = ref('')
+const nicknameSaved = ref(false), avatarSaved = ref(false), aiSaved = ref(false), passwordSaved = ref(false)
+const savedTimers = []
+function markSaved(flag) {
+  flag.value = true
+  savedTimers.push(setTimeout(() => { flag.value = false }, 1500))
+}
+onBeforeUnmount(() => savedTimers.forEach(clearTimeout))
 
 async function saveNickname() {
-  nicknameBusy.value = true; nicknameError.value = ''; nicknameOk.value = ''
+  nicknameBusy.value = true; nicknameError.value = ''
   try {
     const data = await api('/profile/nickname', 'PUT', { nickname: nickname.value })
     nickname.value = data.nickname
     emit('nickname-changed', data.nickname)
-    nicknameOk.value = data.nickname ? '昵称已更新' : '已恢复为用户名'
+    markSaved(nicknameSaved)
+    notify(data.nickname ? '✓ 昵称已保存' : '✓ 已恢复为用户名')
   } catch (e) { nicknameError.value = e.message } finally { nicknameBusy.value = false }
 }
 const avatarUrl = ref(props.avatar || ''), avatarBusy = ref(false), avatarError = ref(''), avatarInput = ref(null)
@@ -50,6 +69,8 @@ async function uploadAvatar(event) {
     const saved = await api('/profile/avatar', 'PUT', { url: uploaded.url })
     avatarUrl.value = saved.url
     emit('avatar-changed', saved.url)
+    markSaved(avatarSaved)
+    notify('✓ 头像已更新')
   } catch (e) { avatarError.value = e.message } finally { avatarBusy.value = false }
 }
 
@@ -59,6 +80,7 @@ async function resetAvatar() {
     await api('/profile/avatar', 'PUT', { url: '' })
     avatarUrl.value = ''
     emit('avatar-changed', '')
+    notify('✓ 已恢复首字母头像')
   } catch (e) { avatarError.value = e.message } finally { avatarBusy.value = false }
 }
 
@@ -88,7 +110,8 @@ async function saveAi() {
     const data = await api('/ai/settings', 'PUT', payload())
     hint.value = data.key_hint
     key.value = ''
-    aiOk.value = 'AI 配置已更新'
+    markSaved(aiSaved)
+    notify('✓ AI 配置已保存')
   } catch (e) { aiError.value = e.message } finally { aiBusy.value = false }
 }
 
@@ -102,11 +125,12 @@ async function verifyAi() {
 
 async function changePassword() {
   if (newPassword.value !== confirmPassword.value) { passwordError.value = '两次输入的新密码不一致'; return }
-  passwordBusy.value = true; passwordError.value = ''; passwordOk.value = ''
+  passwordBusy.value = true; passwordError.value = ''
   try {
     await api('/auth/password', 'PATCH', { old_password: oldPassword.value, new_password: newPassword.value })
     oldPassword.value = newPassword.value = confirmPassword.value = ''
-    passwordOk.value = '密码已更新，其他设备的登录已失效'
+    markSaved(passwordSaved)
+    notify('✓ 密码已更新，其他设备的登录已失效')
   } catch (e) { passwordError.value = e.message } finally { passwordBusy.value = false }
 }
 
@@ -147,16 +171,15 @@ async function deleteAccount() {
           </span>
           <div class="avatar-actions">
             <div class="base-line">
-              <button class="secondary" :disabled="avatarBusy" @click="avatarInput?.click()">{{ avatarBusy ? '上传中…' : '更换头像' }}</button>
+              <button class="secondary" :class="{ 'is-saved': avatarSaved }" :disabled="avatarBusy" @click="avatarInput?.click()">{{ avatarBusy ? '上传中…' : avatarSaved ? '✓ 已更换' : '更换头像' }}</button>
               <button v-if="avatarUrl" class="text-button" :disabled="avatarBusy" @click="resetAvatar">使用首字母</button>
             </div>
             <div class="nickname-line">
               <label>昵称<input v-model="nickname" maxlength="24" placeholder="留空则显示用户名" /></label>
-              <button class="primary" :disabled="nicknameBusy || nickname === (props.nickname || '')" @click="saveNickname">{{ nicknameBusy ? '保存中…' : '保存昵称' }}</button>
+              <button class="primary" :class="{ 'is-saved': nicknameSaved }" :disabled="nicknameBusy || nickname === (props.nickname || '')" @click="saveNickname">{{ nicknameBusy ? '保存中…' : nicknameSaved ? '✓ 已保存' : '保存昵称' }}</button>
             </div>
             <p class="avatar-hint">头像支持 JPG、PNG、WEBP，不超过 5 MB。</p>
             <div v-if="nicknameError" class="alert" role="alert">{{ nicknameError }}</div>
-            <p v-if="nicknameOk" class="nickname-ok">{{ nicknameOk }}</p>
           </div>
         </div>
         <input ref="avatarInput" class="avatar-file" type="file" accept="image/jpeg,image/png,image/webp" @change="uploadAvatar" />
@@ -170,24 +193,22 @@ async function deleteAccount() {
             <div class="level-text">
               <span class="level-label">我的段位</span>
               <strong class="level-title">{{ props.level?.title || tier.title }} · {{ stars }} 星</strong>
-              <p class="level-hint">{{ props.meals || 0 }} 餐已记录 · {{ progress.text }}</p>
-              <p v-if="(props.percentile?.accounts || 0) > 1" class="level-rank">本机超过 {{ props.percentile.percent }}% 的账号</p>
-              <p v-else class="level-rank">本机暂无其他账号可比较</p>
+              <p class="level-hint">{{ props.meals || 0 }} 餐已记录 · 当前 {{ points }} 分 · {{ progress.text }}</p>
             </div>
           </div>
           <button class="secondary" @click="levelOpen = !levelOpen">{{ levelOpen ? '收起总览' : '段位总览' }}</button>
         </div>
         <div class="level-bar" aria-hidden="true"><span :style="{ width: progress.percent + '%' }"></span></div>
         <ol v-if="levelOpen" class="level-ladder">
-          <li v-for="item in COOKING_LEVELS" :key="item.id" :class="{ current: item.id === tier.id }">
-            <span :class="['level-badge', 'is-' + item.id]">{{ item.char }}</span>
+          <li v-for="item in ladder" :key="item.id" :class="{ current: item.id === tier.id }">
+            <span :class="['level-badge', 'is-' + item.id]">{{ LEVEL_CHARS[item.id] || item.title.slice(0, 1) }}</span>
             <div>
               <strong>{{ item.title }}</strong>
-              <p>{{ item.minMeals ? '累计 ' + item.minMeals + ' 餐 · ' : '起始段位 · ' }}{{ item.note }}</p>
+              <p>{{ item.min ? '累计 ' + item.min + ' 分' : '起始段位' }}</p>
             </div>
           </li>
         </ol>
-        <p class="level-rule">每档 3 星、每 2 餐一星；进入巅峰后星数不封顶。升级只看有效餐次：完成一餐计一次，补记的一餐也算；撤回后按现有记录重新计算。</p>
+        <p class="level-rule">{{ levelRule }}</p>
       </section>
 
       <section v-if="tab === 'settings'" class="account-block">
@@ -206,7 +227,7 @@ async function deleteAccount() {
         <p v-if="aiOk" class="ai-ok">{{ aiOk }}</p>
         <div class="ai-actions">
           <button class="secondary" :disabled="testing || aiBusy" @click="verifyAi">{{ testing ? '验证中…' : '验证 Key' }}</button>
-          <button class="primary" :disabled="aiBusy || !base.trim() || !model.trim()" @click="saveAi">{{ aiBusy ? '保存中…' : '保存 AI 配置' }}</button>
+          <button class="primary" :class="{ 'is-saved': aiSaved }" :disabled="aiBusy || !base.trim() || !model.trim()" @click="saveAi">{{ aiBusy ? '保存中…' : aiSaved ? '✓ 已保存' : '保存 AI 配置' }}</button>
         </div>
       </section>
 
@@ -219,8 +240,7 @@ async function deleteAccount() {
         <label>新密码<input v-model="newPassword" type="password" autocomplete="new-password" placeholder="至少 6 位" /></label>
         <label>确认新密码<input v-model="confirmPassword" type="password" autocomplete="new-password" /></label>
         <div v-if="passwordError" class="alert" role="alert">{{ passwordError }}</div>
-        <p v-if="passwordOk" class="ai-ok">{{ passwordOk }}</p>
-        <button class="primary wide" :disabled="passwordBusy || !oldPassword || !newPassword" @click="changePassword">{{ passwordBusy ? '更新中…' : '更新密码' }}</button>
+        <button class="primary wide" :class="{ 'is-saved': passwordSaved }" :disabled="passwordBusy || !oldPassword || !newPassword" @click="changePassword">{{ passwordBusy ? '更新中…' : passwordSaved ? '✓ 已更新' : '更新密码' }}</button>
       </section>
 
       <section v-if="tab === 'account'" class="account-block">

@@ -48,6 +48,12 @@ def install(app, engine, current_user):
         url = body.url.strip()
         if url and (not AVATAR_URL.fullmatch(url) or not (media.MEDIA_DIR / url.rsplit('/', 1)[-1]).is_file()):
             raise HTTPException(422, '请先通过上传接口保存头像图片')
+        if url:
+            with engine.connect() as db:
+                owned = db.execute(text('SELECT 1 FROM cooking_uploads WHERE user_id=:user AND url=:url'),
+                                   {'user': user['id'], 'url': url}).first()
+            if not owned:
+                raise HTTPException(422, '只能使用本人上传的图片作为头像')
         write(user['id'], 'avatar', 'url', url)
         return {'url': url}
 

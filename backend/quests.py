@@ -281,6 +281,20 @@ def _rank(sessions, quest_stars):
     }
 
 
+def quest_star_total(sessions):
+    """Sum each built-in stage's best star count from completed sessions."""
+    total = 0
+    for chapter in CATALOG:
+        for stage in chapter['stages']:
+            total += max((_dish_stars(dish) for _session, dish in _stage_dishes(sessions, stage)), default=0)
+    return total
+
+
+def rank_for_sessions(sessions):
+    """Single rank source shared by the summary and kitchen-quest endpoints."""
+    return _rank(sessions, quest_star_total(sessions))
+
+
 def _egg(egg_id, title, description, unlocked=False, session=None, unlocked_at=None, hint=''):
     return {
         'id': egg_id,

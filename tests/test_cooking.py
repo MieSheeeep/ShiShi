@@ -215,20 +215,28 @@ def test_achievements_sources_repertoire_and_retraction(client):
     assert next(a for a in revised['achievements'] if a['id'] == 'first-fire')['session_id'] == again['id']
 
 
-def test_level_tiers_and_stars():
-    from backend.cooking_store import build_level
-    assert build_level(0) == {'number': 1, 'tier': 'bronze', 'title': '倔强青铜', 'star': 1,
-                              'next_at': 6, 'remaining': 6}
-    assert build_level(2)['star'] == 2
-    assert build_level(5)['star'] == 3
-    assert (build_level(6)['tier'], build_level(6)['star'], build_level(6)['remaining']) == ('silver', 1, 6)
-    assert (build_level(12)['title'], build_level(12)['star']) == ('荣耀黄金', 1)
-    assert (build_level(18)['title'], build_level(24)['title'], build_level(30)['title']) == ('尊贵铂金', '永恒钻石', '至尊星耀')
-    assert (build_level(36)['title'], build_level(36)['next_at'], build_level(36)['star']) == ('最强王者', 48, 1)
-    assert build_level(41)['star'] == 3
-    assert (build_level(48)['title'], build_level(48)['star'], build_level(48)['next_at']) == ('巅峰', 1, None)
-    assert build_level(50)['star'] == 2
-    assert build_level(480)['star'] == 217
+def test_rank_uses_points_and_shared_tiers():
+    from backend.quests import rank_for_sessions
+
+    def entry(index, outcome):
+        return {'id': index, 'state': 'completed',
+                'completed_at': f'2026-11-{index:02d}T00:00:00+00:00',
+                'dishes': [{'outcome': outcome, 'quest_stage': '', 'dish_key': f'dish-{index}',
+                            'snapshot': {'name': f'家常菜{index}'}}]}
+
+    empty = rank_for_sessions([])
+    assert (empty['tier'], empty['title'], empty['points'], empty['stars']) == ('bronze', '青铜', 0, 1)
+    assert (empty['next_title'], empty['remaining']) == ('白银', 3)
+    one = rank_for_sessions([entry(1, 'success')])
+    assert (one['points'], one['stars'], one['remaining']) == (1, 2, 2)
+    three = rank_for_sessions([entry(i, 'success') for i in range(1, 4)])
+    assert (three['tier'], three['title'], three['stars']) == ('silver', '白银', 1)
+    practice = rank_for_sessions([entry(i, 'practice') for i in range(1, 4)])
+    assert (practice['tier'], practice['points']) == ('bronze', 1)
+    king = rank_for_sessions([entry(i, 'success') for i in range(1, 34)])
+    assert (king['tier'], king['title'], king['points'], king['next_title']) == ('king', '王者', 33, '')
+    assert king['stars'] == 1
+    assert [tier['title'] for tier in king['tiers']] == ['青铜', '白银', '黄金', '铂金', '钻石', '星耀', '王者']
 
 
 def test_manual_mark_does_not_change_status(client):
@@ -240,14 +248,13 @@ def test_manual_mark_does_not_change_status(client):
     assert not next(a for a in summary['achievements'] if a['id'] == 'signature-dish')['unlocked']
 
 
-def test_percentile_compares_local_accounts(client):
+def test_summary_level_matches_kitchen_quest_rank(client):
     finish(client, create(client))
-    other = client.post('/api/auth/register', json={'username': 'second-user', 'password': 'secret123'}).json()
-    client.headers['Authorization'] = 'Bearer ' + other['token']
-    finish(client, create(client))
-    finish(client, create(client))
-    percentile = client.get('/api/cooking-summary').json()['percentile']
-    assert percentile == {'percent': 50, 'accounts': 2, 'ahead': 1}
+    summary = client.get('/api/cooking-summary').json()
+    rank = client.get('/api/kitchen-quest').json()['rank']
+    assert 'percentile' not in summary
+    for key in ('tier', 'title', 'stars', 'points', 'next_at', 'remaining'):
+        assert summary['level'][key] == rank[key]
 
 
 def test_list_filters_and_limits(client):
