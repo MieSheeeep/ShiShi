@@ -1,8 +1,10 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowUpRight, Plus, ChevronLeft, ChevronRight, CalendarDays, BookMarked, History, Sparkles, Search, X } from 'lucide-vue-next'
 import { effectiveDishes, recordPhoto, buildCalendarMonth } from '../cookingJournal.js'
 import { MEAL_SLOTS, MEAL_LABELS, defaultMealSlot } from '../mealSlots.js'
+import { renderMonthlyPoster } from '../monthlyPoster.js'
+import { notify } from '../toast'
 import CookingRecordDetail from './CookingRecordDetail.vue'
 import '../kitchen-journal.css'
 
@@ -25,6 +27,9 @@ const manualDate = ref(today)
 const manualSlot = ref(defaultMealSlot())
 const pickerOpen = ref(false)
 const pickerQuery = ref('')
+const compareDish = ref(null)
+const posterUrl = ref('')
+const posterBusy = ref(false)
 const localError = ref('')
 
 const repertoireFilter = ref('all')
@@ -112,6 +117,63 @@ function openPicker() {
   pickerOpen.value = true
 }
 
+const posterName = computed(() => `shishi-${activeMonth.value}.png`)
+const compareItems = computed(() => {
+  const key = compareDish.value?.dish_key
+  const list = key ? dishHistory.value[key] || [] : []
+  if (list.length < 2) return []
+  const pick = (record, index, label) => ({ label, date: record.cooked_on, dish: dishInRecord(record, key), position: index + 1 })
+  return [pick(list[0], 0, '第一次'), pick(list[list.length - 1], list.length - 1, '最近一次')]
+})
+
+async function openCompare(dish) {
+  if (!dishHistory.value[dish.dish_key]) {
+    historyLoading.value = dish.dish_key
+    await safely(async () => {
+      dishHistory.value = { ...dishHistory.value, [dish.dish_key]: await props.journal.history(dish.dish_key) }
+    })
+    if (historyLoading.value === dish.dish_key) historyLoading.value = ''
+  }
+  compareDish.value = dish
+}
+
+async function makePoster() {
+  if (posterBusy.value) return
+  posterBusy.value = true
+  await safely(async () => {
+    posterUrl.value = await renderMonthlyPoster({
+      label: calendar.value.label,
+      cookedDays: calendar.value.cookedDays,
+      meals: monthRecords.value.length,
+      level: props.journal.summary.level,
+      records: monthRecords.value
+    })
+    notify('✓ 本月食光海报已生成')
+  })
+  posterBusy.value = false
+}
+
+let pickerTrigger = null
+const anyOverlay = computed(() => pickerOpen.value || !!compareDish.value || !!posterUrl.value)
+function onKeydown(event) {
+  if (event.key !== 'Escape') return
+  if (posterUrl.value) posterUrl.value = ''
+  else if (compareDish.value) compareDish.value = null
+  else if (pickerOpen.value) pickerOpen.value = false
+  else return
+  event.preventDefault()
+}
+watch(anyOverlay, open => {
+  document.body.style.overflow = open ? 'hidden' : ''
+  if (open) pickerTrigger = document.activeElement
+  else pickerTrigger?.focus?.()
+})
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  document.body.style.overflow = ''
+})
+
 async function recordFromRecipe(recipe) {
   await safely(async () => {
     const r = await props.journal.start({ recipe_ids: [recipe.id], cooked_on: manualDate.value || today, meal_slot: manualSlot.value })
@@ -192,7 +254,7 @@ function onDetailClosed() {
     <section class="kj-metric-bar" aria-label="下厨统计">
       <div><strong>{{ journal.summary.meals }}</strong><span>累计餐次</span></div>
       <div><strong>{{ journal.summary.dishes }}</strong><span>尝试菜品</span></div>
-      <div><strong>{{ journal.summary.level.title }} · {{ journal.summary.level.star }} 星</strong><span>当前段位</span></div>
+      <div><strong>{{ journal.summary.level.title }} · {{ journal.summary.level.stars }} 星</strong><span>当前段位</span></div>
     </section>
 
     <div class="kj-seg-tabs" role="tablist">
@@ -215,6 +277,7 @@ function onDetailClosed() {
           </div>
           <div class="kj-cal-meta">
             <span>开火 <b>{{ calendar.cookedDays }}</b> 天</span>
+            <button type="button" class="kj-link" :disabled="posterBusy" @click="makePoster">{{ posterBusy ? '生成中…' : '生成本月海报' }}</button>
             <button v-if="activeMonth !== currentYM" type="button" class="kj-link" @click="goThisMonth">本月</button>
           </div>
         </div>
@@ -223,7 +286,7 @@ function onDetailClosed() {
           <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
         </div>
 
-        <div class="kj-cal-grid" role="grid" :aria-label="calendar.label + '下厨日历'">
+        <div :key="activeMonth" class="kj-cal-grid kj-cal-enter" role="grid" :aria-label="calendar.label + '下厨日历'">
           <template v-for="(cell, idx) in calendar.cells" :key="cell.date || 'pad-' + idx">
             <div v-if="!cell.inMonth" class="kj-cal-cell is-pad" aria-hidden="true"></div>
             <button
@@ -334,10 +397,14 @@ function onDetailClosed() {
               <button @click="toggleEvolution(dish)">
                 <History :size="14" /> {{ expandedDish === dish.dish_key ? '收起' : '进化史' }}
               </button>
+              <button v-if="dish.attempts >= 2" @click="openCompare(dish)">
+                <History :size="14" /> 首末对比
+              </button>
               <button class="kj-primary" :disabled="journal.finalizing" @click="again(dish)">再做一次</button>
             </div>
           </div>
 
+          <Transition name="kj-evo">
           <section v-if="expandedDish === dish.dish_key" class="kj-evolution" aria-live="polite">
             <p v-if="historyLoading === dish.dish_key" class="kj-muted">加载中…</p>
             <ol v-else-if="dishHistory[dish.dish_key]?.length" class="kj-evo-list">
@@ -360,6 +427,7 @@ function onDetailClosed() {
             </ol>
             <p v-else class="kj-muted">暂无更多历史。</p>
           </section>
+          </Transition>
         </article>
       </div>
 
@@ -370,6 +438,7 @@ function onDetailClosed() {
       </div>
     </div>
 
+    <Transition name="kj-drawer">
     <form v-if="showManual" ref="manualDrawer" class="kj-card kj-manual-drawer" @submit.prevent="addManual">
       <div class="kj-spread">
         <strong>补记一餐</strong>
@@ -396,7 +465,9 @@ function onDetailClosed() {
         </div>
       </div>
     </form>
+    </Transition>
 
+    <Transition name="kj-overlay">
     <div v-if="pickerOpen" class="overlay" @click.self="pickerOpen = false">
       <section class="modal kj-picker-modal" role="dialog" aria-label="从食谱中选择一道菜补记">
         <div class="kj-spread">
@@ -444,6 +515,43 @@ function onDetailClosed() {
         </div>
       </section>
     </div>
+    </Transition>
+
+    <Transition name="kj-overlay">
+    <div v-if="compareDish" class="overlay" @click.self="compareDish = null">
+      <section class="modal kj-compare-modal" role="dialog" aria-label="首末对比">
+        <div class="kj-spread">
+          <h2>{{ compareDish.name }} · 首末对比</h2>
+          <button type="button" class="kj-icon-btn" aria-label="关闭" @click="compareDish = null"><X :size="17" /></button>
+        </div>
+        <div v-if="compareItems.length" class="kj-compare-grid">
+          <article v-for="item in compareItems" :key="item.label" class="kj-compare-col">
+            <div class="kj-spread"><strong>{{ item.label }}</strong><small>{{ item.date }}</small></div>
+            <img v-if="item.dish?.photos?.length" :src="item.dish.photos[0]" :alt="compareDish.name + item.label" loading="lazy" />
+            <div v-else class="kj-word-small"><span>{{ compareDish.name }}</span><small>这次没有拍照</small></div>
+            <p class="kj-own-note">{{ item.dish?.note || '这次没有留下心得。' }}</p>
+          </article>
+        </div>
+        <p v-else class="kj-muted">这道菜还没有两次可对比的记录。</p>
+      </section>
+    </div>
+    </Transition>
+
+    <Transition name="kj-overlay">
+    <div v-if="posterUrl" class="overlay" @click.self="posterUrl = ''">
+      <section class="modal kj-poster-modal" role="dialog" aria-label="本月食光海报">
+        <div class="kj-spread">
+          <h2>本月食光海报</h2>
+          <button type="button" class="kj-icon-btn" aria-label="关闭" @click="posterUrl = ''"><X :size="17" /></button>
+        </div>
+        <img class="kj-poster-img" :src="posterUrl" alt="本月下厨总结海报" />
+        <div class="kj-actions">
+          <a class="kj-primary kj-poster-save" :href="posterUrl" :download="posterName">保存图片</a>
+          <button type="button" @click="posterUrl = ''">关闭</button>
+        </div>
+      </section>
+    </div>
+    </Transition>
 
     <CookingRecordDetail :journal="journal" :record="detail" @close="onDetailClosed" @cook="emit('cook')" />
   </section>

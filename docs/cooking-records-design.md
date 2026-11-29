@@ -53,14 +53,13 @@ PATCH dishes 只接受已有 dish id，以及 outcome、note、photos、complete
 ```json
 {
   "meals": 0, "dishes": 0,
-  "level": {"number": 1, "tier": "bronze", "title": "倔强青铜", "star": 1, "next_at": 6, "remaining": 6},
-  "percentile": {"percent": 0, "accounts": 1, "ahead": 0},
+  "level": {"tier": "bronze", "title": "青铜", "stars": 1, "stars_max": 5, "points": 0, "next_title": "白银", "next_at": 3, "remaining": 3, "progress": 0},
   "achievements": [{"id": "first-fire", "title": "第一次开火", "description": "留下一餐实际尝试", "unlocked": false, "session_id": null, "unlocked_at": null}],
   "repertoire": [{"dish_key": "recipe:<64位实例哈希，示例简写>", "name": "番茄炒蛋", "cover": "", "attempts": 1, "successes": 0, "last_note": "少放盐", "last_cooked_on": "2026-11-21", "status": "tried", "sessions": [1]}]
 }
 ```
 
-段位七档加巅峰：倔强青铜(0)/秩序白银(6)/荣耀黄金(12)/尊贵铂金(18)/永恒钻石(24)/至尊星耀(30)/最强王者(36)/巅峰(48，星数无上限)，每档 3 星、每 2 餐一星，巅峰档 next_at=null、remaining=0 且星数继续累加。百分位只比较本机账号的有效餐次，返回 percent/accounts/ahead，不是全服排名。有效菜数按 distinct dish_key，success与practice均计尝试，skipped不计。四印章ID first-fire、try-again、three-dishes、signature-dish，对应第一次/同菜失手后不同会话再次尝试/三种菜/同菜三个会话做成；按实际完成时间和id确定触发记录，不因日期补记编造先后。手动拿手菜标记与自动印章分开。撤回后摘要重新派生。
+段位只保留一套积分制：青铜(0)/白银(3)/黄金(7)/铂金(12)/钻石(18)/星耀(25)/王者(33)，由 `backend/quests.py` 的 `RANK_TIERS` 与 `_rank` 统一计算，`/api/cooking-summary` 的 `level` 与 `/api/kitchen-quest` 的 `rank` 同构。积分 = 有做成的整餐 +1、全练习整餐每累计 3 餐 +1、每 6 颗闯关星 +1；段位内每 1 分一星，最多 5 星，王者不封顶。摘要不再返回本机百分位。有效菜数按 distinct dish_key，success与practice均计尝试，skipped不计。四印章ID first-fire、try-again、three-dishes、signature-dish，对应第一次/同菜失手后不同会话再次尝试/三种菜/同菜三个会话做成；按实际完成时间和id确定触发记录，不因日期补记编造先后。手动拿手菜标记与自动印章分开。撤回后摘要重新派生。
 
 ## 前端边界
 

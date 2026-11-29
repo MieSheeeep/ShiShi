@@ -370,7 +370,7 @@ const stageGoals = dish => starGoalsForDish(dish)
         </button>
         <div class="kj-level-chip" aria-label="当前阶段">
           <Trophy :size="14" />
-          <span>{{ journal.summary.level.title }} {{ journal.summary.level.star || 1 }} 星</span>
+          <span>{{ journal.summary.level.title }} {{ journal.summary.level.stars || 1 }} 星</span>
           <small>{{ totals.cleared }}/{{ totals.stages }}</small>
         </div>
       </div>
@@ -428,13 +428,13 @@ const stageGoals = dish => starGoalsForDish(dish)
         <template v-if="journal.feedback.levelUp">
           <span class="kj-feedback-tag">段位晋升</span>
           <strong>{{ journal.feedback.levelUp.from }} → {{ journal.feedback.levelUp.to }}</strong>
-          <p>{{ journal.feedback.levelUp.to }} · {{ journal.feedback.star }} 星</p>
+          <p>{{ journal.feedback.levelUp.to }} · {{ journal.feedback.stars }} 星</p>
         </template>
         <template v-else>
           <span class="kj-feedback-tag">{{ journal.feedback.starGained ? '+' + journal.feedback.starGained + ' 星' : '已记录' }}</span>
-          <strong>{{ journal.feedback.title }} · {{ journal.feedback.star }} 星</strong>
-          <p v-if="journal.feedback.nextTitle">距离「{{ journal.feedback.nextTitle }}」还差 {{ journal.feedback.remaining }} 餐</p>
-          <p v-else>巅峰星数不封顶，继续累积</p>
+          <strong>{{ journal.feedback.title }} · {{ journal.feedback.stars }} 星</strong>
+          <p v-if="journal.feedback.nextTitle">距离「{{ journal.feedback.nextTitle }}」还差 {{ journal.feedback.remaining }} 分</p>
+          <p v-else>王者星数不封顶，继续累积</p>
         </template>
       </div>
 

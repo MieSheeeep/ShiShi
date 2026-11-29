@@ -51,6 +51,14 @@ def test_avatar_is_isolated_per_account(tmp_path, monkeypatch):
     assert other.get('/api/profile/avatar').json() == {'url': ''}
 
 
+def test_avatar_rejects_image_uploaded_by_another_account(tmp_path, monkeypatch):
+    c = sign_in(client_for(tmp_path, monkeypatch))
+    uploaded = c.post('/api/media', files={'file': ('avatar.png', png_bytes(), 'image/png')}).json()['url']
+    other = sign_in(TestClient(c.app), username='second')
+    assert other.put('/api/profile/avatar', json={'url': uploaded}).status_code == 422
+    assert other.get('/api/profile/avatar').json() == {'url': ''}
+
+
 def test_nickname_save_and_reset(tmp_path, monkeypatch):
     c = sign_in(client_for(tmp_path, monkeypatch))
     assert c.get('/api/profile/nickname').json() == {'nickname': ''}
