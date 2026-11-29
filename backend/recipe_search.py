@@ -68,14 +68,16 @@ SUGGEST = """你是家常菜顾问。根据用户现有食材和调料，推荐 
 只输出一个 JSON 对象，不要代码块、不要解释：
 {"dishes":[{"name":"菜名","reason":"一句话说明为什么合适，点出用到的现有食材"}]}
 要求：优先推荐用户还没有的菜，不要重复推荐用户已有的菜；菜名具体、可操作；
-理由不超过 40 字；优先用现有食材就能做的菜，缺一两样常备调料也可以。"""
+理由不超过 40 字；优先用现有食材就能做的菜，缺一两样常备调料也可以。
+如果用户给了口味或场景偏好（如快手、清淡、下饭、一人食、不辣），要贴合这些偏好。"""
 
 
-def _cache_key(recipes, ingredients, staples):
+def _cache_key(recipes, ingredients, staples, preferences=()):
     names = sorted(dict.fromkeys(normalize(r.get('name', '')) for r in recipes if r.get('name')))
     ings = sorted(dict.fromkeys(normalize(i) for i in ingredients))
     stas = sorted(dict.fromkeys(normalize(s) for s in staples))
-    return json.dumps({'recipes': names, 'ingredients': ings, 'staples': stas}, ensure_ascii=False)
+    prefs = sorted(dict.fromkeys(str(p).strip() for p in (preferences or []) if str(p).strip()))
+    return json.dumps({'recipes': names, 'ingredients': ings, 'staples': stas, 'preferences': prefs}, ensure_ascii=False)
 
 
 _suggest_cache = {}
@@ -94,23 +96,29 @@ def _cache_store(cache, key, dishes):
             _suggest_cache.pop(_suggest_order.pop(0), None)
 
 
-def suggest_with_ai(settings, recipes, ingredients, staples, cache=None):
+def suggest_with_ai(settings, recipes, ingredients, staples, cache=None, refresh=False, preferences=None):
     """按食材推荐菜，返回 ``(dishes, from_cache)``。
 
     ``recipes`` 是用户已有食谱，用于避免重复推荐；``cache`` 默认用模块级缓存，
-    命中时不再调用模型（成本与延迟都归零）。复用 ``ai_recipe`` 的调用与解析。
+    命中时不再调用模型（成本与延迟都归零）。``refresh=True`` 跳过缓存读取、重新
+    生成（「换一批」），新结果仍写回缓存。``preferences`` 是口味/场景偏好（如
+    「15分钟快手」「清淡减脂」），会拼进提示词，并参与缓存键。
     """
     cache = cache if cache is not None else _suggest_cache
-    key = _cache_key(recipes, ingredients, staples)
-    if key in cache:
+    key = _cache_key(recipes, ingredients, staples, preferences)
+    if not refresh and key in cache:
         return cache[key], True
 
     have = '、'.join(ingredients) or '（未记录）'
     condiments = '、'.join(staples) or '（未记录）'
     existing = '、'.join(dict.fromkeys(normalize(r.get('name', '')) for r in recipes if r.get('name'))) or '（还没有）'
+    user = '现有食材：%s\n常备调料：%s\n用户已有菜（不要重复推荐）：%s' % (have, condiments, existing)
+    prefs = '、'.join(str(p).strip() for p in (preferences or []) if str(p).strip())
+    if prefs:
+        user += '\n口味/场景偏好：%s' % prefs
     content = ai_recipe._chat(settings, [
         {'role': 'system', 'content': SUGGEST},
-        {'role': 'user', 'content': '现有食材：%s\n常备调料：%s\n用户已有菜（不要重复推荐）：%s' % (have, condiments, existing)},
+        {'role': 'user', 'content': user},
     ])
     dishes = ai_recipe._extract(content).get('dishes')
     if not isinstance(dishes, list) or not dishes:

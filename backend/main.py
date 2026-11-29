@@ -70,6 +70,10 @@ class Match(BaseModel):
         if not value:
             return []
         return [{'name': item} if isinstance(item, str) else item for item in value]
+class SuggestRequest(Match):
+    """AI 推荐请求：在食材基础上可选「换一批」与口味/场景偏好。"""
+    refresh: bool = False
+    preferences: list[str] = Field(default=[], max_length=8)
 class Selection(BaseModel):
     ids: list[int] = Field(min_length=1)
 class Shopping(BaseModel):
@@ -447,14 +451,16 @@ def verify_ai(body: AiConfig, user: dict = Depends(current_user)):
 
 
 @app.post('/api/ai/suggest')
-def suggest_dishes(body: Match, user: dict = Depends(current_user)):
-    """按现有食材推荐候选菜名与理由：感知已有食谱并缓存，避免重复推荐与重复计费。"""
+def suggest_dishes(body: SuggestRequest, user: dict = Depends(current_user)):
+    """按现有食材推荐候选菜名与理由：感知已有食谱并缓存；refresh 跳过缓存换一批。"""
     try:
         dishes, from_cache = recipe_search.suggest_with_ai(
             ai_settings(user['id']),
             store.list_recipes(engine, user['id']),
             [item.name for item in body.ingredients],
             [item.name for item in body.staples],
+            refresh=body.refresh,
+            preferences=body.preferences,
         )
     except ValueError as error:
         raise HTTPException(422, str(error))

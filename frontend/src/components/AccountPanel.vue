@@ -6,7 +6,7 @@ import { AI_PROVIDERS } from '../aiProviders'
 import { COOKING_LEVELS, STARS_PER_TIER, levelProgress } from '../cookingLevels'
 import XhsLogin from './XhsLogin.vue'
 
-const props = defineProps({ username: String, nickname: String, avatar: String, level: Object, meals: Number, percentile: Object })
+const props = defineProps({ username: String, nickname: String, avatar: String, level: Object, meals: Number, percentile: Object, initialTab: { type: String, default: 'account' } })
 const emit = defineEmits(['close', 'logout', 'avatar-changed', 'nickname-changed'])
 
 const base = ref(''), model = ref(''), key = ref(''), hint = ref(''), picked = ref('')
@@ -17,7 +17,7 @@ const passwordBusy = ref(false), passwordError = ref(''), passwordOk = ref('')
 
 const deletePassword = ref(''), deleteBusy = ref(false), deleteError = ref(''), deleteConfirm = ref(false)
 
-const tab = ref('account')
+const tab = ref(props.initialTab === 'settings' ? 'settings' : 'account')
 const levelOpen = ref(false)
 const progress = computed(() => levelProgress(props.meals || 0))
 const tier = computed(() => COOKING_LEVELS.find(item => item.id === (props.level?.tier || progress.value.current.id)) || COOKING_LEVELS[0])

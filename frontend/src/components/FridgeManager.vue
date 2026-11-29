@@ -10,17 +10,28 @@ const props = defineProps({
   initialView: { type: String, default: 'fuzzy' },
   recipes: { type: Array, default: () => [] }
 })
-const emit = defineEmits(['detail', 'select', 'change', 'cook', 'ai-cook'])
+const emit = defineEmits(['detail', 'select', 'change', 'cook', 'generated', 'open-ai-settings'])
 
-const mode = ref(props.initialView === 'inventory' ? 'fuzzy' : 'fuzzy')
 const showInventory = ref(false)
 
 // Fuzzy search state
 const rawInput = ref('')
 const quickPicks = ['鸡蛋', '番茄', '土豆', '豆腐', '西兰花', '青菜', '鸡胸肉', '五花肉', '挂面', '南瓜', '黄瓜', '大蒜']
+const matches = ref([])
+const matchBusy = ref(false)
+const matchError = ref('')
+let matchTimer = null
+let matchSeq = 0
+
+// AI state
 const aiDishes = ref([])
 const aiBusy = ref(false)
 const aiError = ref('')
+const aiFromCache = ref(false)
+const aiNoKey = ref(false)
+const aiPreferences = ref([])
+const preferenceChips = ['15分钟快手', '清淡减脂', '下饭硬菜', '一人食', '不辣']
+const generatingName = ref('')
 
 // Fridge inventory state (secondary drawer/view)
 const stock = ref({ categories: [], items: [] })
@@ -67,33 +78,56 @@ function toggleQuick(word) {
   rawInput.value = list.join(' ')
 }
 
+function togglePreference(chip) {
+  const list = [...aiPreferences.value]
+  const idx = list.indexOf(chip)
+  if (idx >= 0) list.splice(idx, 1)
+  else list.push(chip)
+  aiPreferences.value = list
+}
+
 function fillFromFridge() {
   const names = [...new Set(active.value.map(i => i.name))].slice(0, 10)
   if (!names.length) return
   rawInput.value = names.join(' ')
 }
 
-const fuzzyMatches = computed(() => {
-  const keys = tokens.value
-  if (!keys.length) return []
-  const scored = []
-  for (const recipe of props.recipes || []) {
-    const mainIngs = (recipe.ingredients || []).filter(i => i.kind !== '调料')
-    const ingNames = mainIngs.map(i => i.name)
-    const matched = []
-    for (const k of keys) {
-      if (recipe.name.includes(k) || ingNames.some(n => n.includes(k) || k.includes(n))) {
-        matched.push(k)
-      }
-    }
-    if (!matched.length) continue
-    const missing = ingNames.filter(n => !keys.some(k => n.includes(k) || k.includes(n)))
-    scored.push({ recipe, matched, missing, ratio: matched.length / Math.max(1, mainIngs.length) })
+// 后端模糊匹配（归一别名 + 双向子串），带防抖与请求序号，避免旧响应覆盖新结果。
+async function fetchMatches() {
+  const keys = tokens.value.slice()
+  const seq = ++matchSeq
+  matchBusy.value = true
+  matchError.value = ''
+  try {
+    const rows = await api('/match', 'POST', {
+      ingredients: keys.map(name => ({ name })),
+      staples: settings.value.staples,
+    })
+    if (seq === matchSeq) matches.value = rows
+  } catch (e) {
+    if (seq === matchSeq) matchError.value = e.message
+  } finally {
+    if (seq === matchSeq) matchBusy.value = false
   }
-  return scored.sort((a, b) => b.matched.length - a.matched.length || a.missing.length - b.missing.length || b.ratio - a.ratio)
+}
+
+watch(tokens, () => {
+  clearTimeout(matchTimer)
+  if (!tokens.value.length) {
+    matches.value = []
+    matchBusy.value = false
+    matchError.value = ''
+    return
+  }
+  matchBusy.value = true
+  matchTimer = setTimeout(fetchMatches, 250)
 })
 
-async function askAi() {
+function isNoKey(message) {
+  return /API Key|还没有配置|没有权限/.test(message || '')
+}
+
+async function askAi(refresh = false) {
   if (aiBusy.value) return
   const list = tokens.value.length ? tokens.value.map(name => ({ name, amount: '' })) : settings.value.ingredients
   if (!list.length) {
@@ -102,13 +136,38 @@ async function askAi() {
   }
   aiBusy.value = true
   aiError.value = ''
+  aiNoKey.value = false
   try {
-    const data = await api('/ai/suggest', 'POST', { ingredients: list, staples: settings.value.staples })
+    const data = await api('/ai/suggest', 'POST', {
+      ingredients: list,
+      staples: settings.value.staples,
+      refresh,
+      preferences: aiPreferences.value,
+    })
     aiDishes.value = data.dishes || []
+    aiFromCache.value = !!data.from_cache
   } catch (e) {
     aiError.value = e.message
+    aiNoKey.value = isNoKey(e.message)
   } finally {
     aiBusy.value = false
+  }
+}
+
+// 逐卡生成食谱：本组件自己发请求并管理 loading，避免连点重复提交。
+async function generateRecipe(dish) {
+  if (generatingName.value) return
+  generatingName.value = dish.name
+  aiError.value = ''
+  try {
+    const names = (tokens.value.join('、') || settings.value.ingredients.map(i => i.name).join('、')).slice(0, 120)
+    const prompt = `用厨房现有的${names || '食材'}，做一道「${dish.name}」。${dish.reason || ''}`.slice(0, 300)
+    emit('generated', await api('/imports/generate', 'POST', { prompt }))
+  } catch (e) {
+    aiError.value = e.message
+    if (isNoKey(e.message)) aiNoKey.value = true
+  } finally {
+    generatingName.value = ''
   }
 }
 
@@ -151,7 +210,7 @@ async function addCategory() {
 
 watch([query, category, location, status], () => { stockPage.value = 1 })
 watch(stockPages, n => { stockPage.value = Math.min(stockPage.value, n) })
-const dialogOpen = computed(() => !!editing.value || managing.value)
+const dialogOpen = computed(() => !!editing.value || !!managing.value)
 let priorFocus, priorOverflow
 function closeDialog() { if (!busy.value) { editing.value = null; managing.value = false; error.value = '' } }
 function dialogKeys(event) {
@@ -163,7 +222,7 @@ watch(dialogOpen, async open => {
   else { document.body.style.overflow = priorOverflow ?? ''; await nextTick(); if (priorFocus?.isConnected) priorFocus.focus() }
 })
 onMounted(() => document.addEventListener('keydown', dialogKeys))
-onBeforeUnmount(() => { document.removeEventListener('keydown', dialogKeys); if (dialogOpen.value) document.body.style.overflow = priorOverflow ?? '' })
+onBeforeUnmount(() => { clearTimeout(matchTimer); document.removeEventListener('keydown', dialogKeys); if (dialogOpen.value) document.body.style.overflow = priorOverflow ?? '' })
 </script>
 
 <template>
@@ -189,7 +248,7 @@ onBeforeUnmount(() => { document.removeEventListener('keydown', dialogKeys); if 
             v-model="rawInput"
             placeholder="手边有什么？随便打，如：鸡蛋 半颗白菜 挂面"
             aria-label="输入手边食材"
-            @keydown.enter.prevent="askAi"
+            @keydown.enter.prevent="askAi()"
           />
           <button v-if="rawInput" type="button" class="kj-clear-btn" aria-label="清空" @click="rawInput = ''; aiDishes = []"><X :size="15" /></button>
         </label>
@@ -209,29 +268,67 @@ onBeforeUnmount(() => { document.removeEventListener('keydown', dialogKeys); if 
           </button>
         </div>
 
+        <div class="rs-pref-row" role="group" aria-label="口味与场景偏好">
+          <span class="rs-pref-label">口味/场景</span>
+          <button
+            v-for="chip in preferenceChips"
+            :key="chip"
+            type="button"
+            :class="['rs-pref-chip', { 'is-on': aiPreferences.includes(chip) }]"
+            :aria-pressed="aiPreferences.includes(chip)"
+            @click="togglePreference(chip)"
+          >
+            {{ chip }}
+          </button>
+        </div>
+
         <div class="kj-fuzzy-bar">
           <span class="kj-muted" v-if="tokens.length">已识别：{{ tokens.join('、') }}</span>
           <span class="kj-muted" v-else>点上面标签或直接打字，不用填克数</span>
-          <button class="kj-primary" :disabled="aiBusy || (!tokens.length && !active.length)" @click="askAi">
+          <button class="kj-primary" :disabled="aiBusy || (!tokens.length && !active.length)" @click="askAi()">
             <Sparkles :size="15" /> {{ aiBusy ? 'AI 正在想…' : 'AI 灵感推荐' }}
           </button>
         </div>
       </div>
 
+      <!-- 无 AI Key 引导 -->
+      <div v-if="aiNoKey && !aiBusy" class="rs-key-hint" role="alert">
+        <span>还没有配置 AI 接口，「AI 灵感推荐」暂时不可用。</span>
+        <button type="button" class="kj-primary" @click="emit('open-ai-settings')">去配置 AI Key</button>
+      </div>
+
+      <p v-if="aiError && !aiNoKey" class="kj-error" role="alert">{{ aiError }}</p>
+
+      <!-- AI 思考骨架屏 -->
+      <section v-if="aiBusy && !aiDishes.length" class="kj-fuzzy-section" aria-busy="true">
+        <div class="kj-sub-head"><h2>AI 灵感推荐</h2></div>
+        <div class="kj-ai-list">
+          <div v-for="n in 3" :key="n" class="kj-card rs-skeleton">
+            <span class="rs-skeleton-bar w40"></span>
+            <span class="rs-skeleton-bar w90"></span>
+          </div>
+        </div>
+      </section>
+
       <!-- AI Suggestions -->
-      <p v-if="aiError" class="kj-error" role="alert">{{ aiError }}</p>
       <section v-if="aiDishes.length" class="kj-fuzzy-section">
         <div class="kj-sub-head">
-          <h2>AI 灵感推荐</h2>
-          <button class="kj-link" @click="aiDishes = []">收起</button>
+          <h2>AI 灵感推荐 <small :class="['rs-cache-hint', { live: !aiFromCache }]">{{ aiFromCache ? '已秒出 · 来自缓存' : 'AI 刚刚生成' }}</small></h2>
+          <div class="rs-head-actions">
+            <button type="button" class="kj-link" :disabled="aiBusy" @click="askAi(true)">{{ aiBusy ? '换一批中…' : '换一批' }}</button>
+            <button type="button" class="kj-link" @click="aiDishes = []">收起</button>
+          </div>
         </div>
         <div class="kj-ai-list">
-          <article v-for="dish in aiDishes" :key="dish.name" class="kj-card kj-ai-card">
+          <article v-for="dish in aiDishes" :key="dish.name" class="kj-card kj-ai-card rs-ai-card">
             <div>
               <h3>{{ dish.name }}</h3>
               <p class="kj-muted">{{ dish.reason }}</p>
             </div>
-            <button class="kj-soft-btn" @click="emit('ai-cook', { dish, ingredients: tokens.join('、') })">生成食谱</button>
+            <button type="button" class="kj-soft-btn" :disabled="!!generatingName" @click="generateRecipe(dish)">
+              <span v-if="generatingName === dish.name" class="rs-spin" aria-hidden="true"></span>
+              {{ generatingName === dish.name ? '生成中…' : '生成食谱' }}
+            </button>
           </article>
         </div>
       </section>
@@ -240,34 +337,43 @@ onBeforeUnmount(() => { document.removeEventListener('keydown', dialogKeys); if 
       <section class="kj-fuzzy-section">
         <div class="kj-sub-head">
           <h2>菜谱库匹配</h2>
-          <span class="kj-muted" v-if="tokens.length">找到 {{ fuzzyMatches.length }} 道</span>
+          <span class="kj-muted" v-if="tokens.length">{{ matchBusy ? '匹配中…' : '找到 ' + matches.length + ' 道' }}</span>
         </div>
 
         <div v-if="!tokens.length" class="kj-empty-quiet">
           <p>随便敲一两样手边食材，马上从你的菜谱库里挑出能做的菜，也可以让 AI 直接出主意。</p>
         </div>
 
-        <div v-else-if="fuzzyMatches.length" class="kj-match-grid">
-          <article v-for="item in fuzzyMatches" :key="item.recipe.id" class="kj-card kj-match-card">
-            <div class="kj-match-top" @click="emit('detail', item.recipe)">
-              <img v-if="item.recipe.cover" class="kj-match-thumb" :src="item.recipe.cover" :alt="item.recipe.name" loading="lazy" />
-              <span v-else class="kj-match-emoji">{{ item.recipe.emoji || '🍲' }}</span>
+        <p v-else-if="matchError" class="kj-error" role="alert">{{ matchError }}</p>
+
+        <div v-else-if="matches.length" class="kj-match-grid">
+          <article
+            v-for="(item, i) in matches"
+            :key="item.id"
+            class="kj-card kj-match-card rs-enter"
+            :style="{ animationDelay: (i * 40) + 'ms' }"
+          >
+            <div class="kj-match-top" @click="emit('detail', item)">
+              <img v-if="item.cover" class="kj-match-thumb" :src="item.cover" :alt="item.name" loading="lazy" />
+              <span v-else class="kj-match-emoji">{{ item.emoji || '🍲' }}</span>
               <div class="kj-match-info">
-                <h3>{{ item.recipe.name }}</h3>
+                <h3>{{ item.name }}</h3>
                 <p class="kj-match-hit">命中：{{ item.matched.join('、') }}</p>
                 <small v-if="item.missing.length" class="kj-muted">还差：{{ item.missing.slice(0, 3).join('、') }}{{ item.missing.length > 3 ? '等' : '' }}</small>
                 <small v-else class="kj-hit-all">主料齐全，直接开火</small>
               </div>
             </div>
             <div class="kj-match-actions">
-              <button class="kj-primary" @click="emit('cook', item.recipe.id)"><Flame :size="14" /> 开始做</button>
-              <button @click="emit('select', item.recipe.id)">{{ selected.includes(item.recipe.id) ? '已选入' : '选入菜单' }}</button>
+              <button type="button" class="kj-primary" @click="emit('cook', item.id)"><Flame :size="14" /> 开始做</button>
+              <button type="button" :class="['rs-select-btn', { chosen: selected.includes(item.id) }]" @click="emit('select', item.id)">
+                <Check v-if="selected.includes(item.id)" :size="14" /> {{ selected.includes(item.id) ? '已选入' : '选入菜单' }}
+              </button>
             </div>
           </article>
         </div>
 
         <div v-else class="kj-empty-quiet">
-          <p>菜谱库里暂时没有包含「{{ tokens.join('、') }}」的菜，试试点上面的 <b>AI 灵感推荐</b> 现出一道。</p>
+          <p>菜谱库里暂时没有匹配「{{ tokens.join('、') }}」的菜，试试点上面的 <b>AI 灵感推荐</b>。</p>
         </div>
       </section>
     </template>
@@ -338,3 +444,38 @@ onBeforeUnmount(() => { document.removeEventListener('keydown', dialogKeys); if 
     </Teleport>
   </section>
 </template>
+
+<style>
+.rs-pref-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rs-pref-label { font-size: 11px; color: var(--muted); letter-spacing: .08em; }
+.rs-pref-chip { border: 1px solid var(--border); background: #fff; color: #6b7565; border-radius: 999px; padding: 6px 12px; font-size: 12px; line-height: 1.2; transition: background .15s ease, border-color .15s ease, transform .1s ease; }
+.rs-pref-chip:hover { border-color: #9aa88a; }
+.rs-pref-chip:active { transform: scale(.96); }
+.rs-pref-chip.is-on { background: var(--kj-soft, #eef2e3); border-color: #8fa676; color: #3f5334; font-weight: 600; }
+.rs-key-hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; margin-bottom: 18px; border: 1px solid #e6cf9e; border-radius: 12px; background: #fbf5e6; font-size: 12px; color: #7a5f2a; }
+.rs-key-hint .kj-primary { flex: none; }
+.rs-head-actions { display: flex; align-items: center; gap: 12px; }
+.rs-cache-hint { font-size: 11px; font-weight: 500; color: #7c8571; margin-left: 6px; }
+.rs-cache-hint.live { color: #5e7a4e; }
+.rs-ai-card { transition: box-shadow .15s ease; }
+.rs-ai-card .kj-soft-btn { flex: none; white-space: nowrap; }
+.rs-select-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 1; border: 1px solid var(--border); border-radius: 9px; padding: 9px 10px; background: #fff; font-size: 12px; color: #4c5340; transition: background .15s ease, border-color .15s ease, transform .12s ease; }
+.rs-select-btn:active { transform: scale(.96); }
+.rs-select-btn.chosen { background: var(--kj-soft, #eef2e3); border-color: #8fa676; color: #3f5334; font-weight: 600; animation: rs-pop .28s ease; }
+.rs-skeleton { display: grid; gap: 9px; }
+.rs-skeleton-bar { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #eceee5 25%, #f5f6f0 37%, #eceee5 63%); background-size: 400% 100%; animation: rs-shimmer 1.2s ease-in-out infinite; }
+.rs-skeleton-bar.w40 { width: 40%; }
+.rs-skeleton-bar.w60 { width: 60%; }
+.rs-skeleton-bar.w90 { width: 90%; }
+.rs-spin { width: 13px; height: 13px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; display: inline-block; animation: rs-rotate .7s linear infinite; }
+.rs-enter { animation: rs-rise .26s ease both; }
+@keyframes rs-pop { 0% { transform: scale(.92); } 60% { transform: scale(1.04); } 100% { transform: scale(1); } }
+@keyframes rs-shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+@keyframes rs-rotate { to { transform: rotate(360deg); } }
+@keyframes rs-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .rs-enter, .rs-select-btn.chosen { animation: none; }
+  .rs-skeleton-bar { animation: none; }
+  .rs-spin { animation: none; border-right-color: currentColor; }
+}
+</style>

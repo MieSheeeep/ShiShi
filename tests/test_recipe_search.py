@@ -113,3 +113,35 @@ def test_suggest_with_ai_surfaces_empty_answer(monkeypatch):
     monkeypatch.setattr(recipe_search.ai_recipe, '_chat', lambda s, m, extra=None: '{"dishes":[]}')
     with pytest.raises(ValueError, match='菜名'):
         recipe_search.suggest_with_ai({'key': 'k'}, [], [], [], {})
+
+
+def test_suggest_with_ai_refresh_skips_cache(monkeypatch):
+    calls = []
+    monkeypatch.setattr(recipe_search.ai_recipe, '_chat',
+                        lambda s, m, extra=None: (calls.append(m) or '{"dishes":[{"name":"菜","reason":"x"}]}'))
+    cache = {}
+    _, c1 = recipe_search.suggest_with_ai({'key': 'k'}, [], ['番茄'], [], cache)
+    _, c2 = recipe_search.suggest_with_ai({'key': 'k'}, [], ['番茄'], [], cache)
+    _, c3 = recipe_search.suggest_with_ai({'key': 'k'}, [], ['番茄'], [], cache, refresh=True)
+    assert (c1, c2, c3) == (False, True, False)   # 换一批跳过缓存
+    assert len(calls) == 2                          # 1 次生成 + 1 次换一批
+
+
+def test_suggest_with_ai_passes_preferences_to_prompt(monkeypatch):
+    seen = {}
+    def fake_chat(settings, messages, extra=None):
+        seen['user'] = messages[-1]['content']
+        return '{"dishes":[{"name":"菜","reason":"x"}]}'
+    monkeypatch.setattr(recipe_search.ai_recipe, '_chat', fake_chat)
+    recipe_search.suggest_with_ai({'key': 'k'}, [], ['番茄'], [], {}, preferences=['15分钟快手', '清淡减脂'])
+    assert '15分钟快手' in seen['user'] and '口味/场景偏好' in seen['user']
+
+
+def test_suggest_with_ai_preferences_affect_cache_key(monkeypatch):
+    calls = []
+    monkeypatch.setattr(recipe_search.ai_recipe, '_chat',
+                        lambda s, m, extra=None: (calls.append(1) or '{"dishes":[{"name":"菜","reason":"x"}]}'))
+    cache = {}
+    recipe_search.suggest_with_ai({'key': 'k'}, [], ['番茄'], [], cache, preferences=['快手'])
+    recipe_search.suggest_with_ai({'key': 'k'}, [], ['番茄'], [], cache, preferences=['清淡'])
+    assert len(calls) == 2   # 偏好不同 → 缓存键不同
