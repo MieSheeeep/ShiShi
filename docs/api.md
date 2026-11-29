@@ -186,6 +186,12 @@
 
 AI 相关接口在未配置模型时返回 422，`detail` 提示先在账号面板的「设置」里填写 Key；模型返回内容无法解析为食谱时同样返回 422。
 
+### 新手推荐食谱
+
+`GET /api/starter-recipes` 返回 `{ "items": [...] }`。每项包含 `name`、`emoji`、`minutes`（分钟数字符串）、`servings`（份数文本）、`cover`（封面路径）、`tags`（含 `name` 和可选 `group` 的对象数组）、`ingredients_count`（用料条目数）及 `summary`（以顿号分隔的主要食材名称）。前端按标签的 `name` 筛选。
+
+`POST /api/starter-recipes/import` 接收 `{ "names": ["番茄炒蛋"] }`。重复的请求名称、未知名称和当前账号已有的同名食谱会被跳过。`imported` 包含本次新建的 V2 食谱，`count` 是实际新增数量。若全部跳过，则返回 `{ "imported": [], "count": 0 }`。
+
 ## 五、完整流程示例
 
 ```http
