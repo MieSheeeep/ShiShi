@@ -16,7 +16,7 @@ def test_full_flow(tmp_path,monkeypatch):
     module=importlib.reload(module)
     with TestClient(module.app) as c:
         sign_in(c)
-        assert len(c.get('/api/recipes').json()) == 6
+        assert c.get('/api/recipes').json() == []
         data={'name':'测试菜','source':'https://www.douguo.com/cookbook/123.html','ingredients':[{'name':'西红柿','amount':'2个'},{'name':'盐','amount':'适量'}],'steps':['切块','炒熟']}
         response=c.post('/api/recipes',json=data)
         assert response.status_code==200
@@ -39,4 +39,4 @@ def test_full_flow(tmp_path,monkeypatch):
         recipe['notes']='下次少放盐'
         assert c.put('/api/recipes/'+str(recipe['id']),json=recipe).json()['notes']=='下次少放盐'
         assert c.delete('/api/recipes/'+str(recipe['id'])).status_code==200
-        assert len(c.get('/api/recipes').json())==6
+        assert c.get('/api/recipes').json() == []

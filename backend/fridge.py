@@ -84,7 +84,7 @@ def change_state(db, user_id, change=None):
     key = f'{user_id}:fridge'
     data = read_document(db, key)
     if data is None or data.get('schema_version') == 1:
-        old = read_document(db, f'{user_id}:pantry') or {'ingredients': [], 'staples': ['盐', '油']}
+        old = read_document(db, f'{user_id}:pantry') or {}
         if data is not None:
             write_document(db, f'{user_id}:fridge-pre-v2', data)
         data = data or new_state()

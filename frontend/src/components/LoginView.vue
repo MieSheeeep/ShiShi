@@ -21,7 +21,7 @@ async function submit(){
     const body=register.value&&policy.value.invite_required?{username:username.value,password:password.value,invite_code:inviteCode.value}:{username:username.value,password:password.value}
     const data=await api('/auth/'+(register.value?'register':'login'),'POST',body)
     setToken(data.token)
-    emit('authenticated',data)
+    emit('authenticated',{...data,isNewUser:register.value})
   }catch(e){error.value=e.message}finally{busy.value=false}
 }
 </script>

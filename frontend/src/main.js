@@ -8,4 +8,5 @@ import './daily-feature.css'
 import './fridge.css'
 import './shopping-flow.css'
 import './theme.css'
+import './onboarding.css'
 createApp(App).mount('#app')

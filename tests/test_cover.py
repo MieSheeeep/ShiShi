@@ -32,7 +32,10 @@ def recipe(body):
 def test_demo_recipes_ship_with_photo_covers(tmp_path, monkeypatch):
     with client_for(tmp_path, monkeypatch) as c:
         sign_in(c)
-        rows = c.get('/api/recipes').json()
+        names = [item['name'] for item in c.get('/api/starter-recipes').json()['items']]
+        response = c.post('/api/starter-recipes/import', json={'names': names})
+        assert response.status_code == 200
+        rows = response.json()['imported']
         assert len(rows) == 6
         assert all(row['cover'].startswith('/api/demo/') for row in rows)
         assert all(any(tag['name'] == '快手菜' for tag in row['tags']) for row in rows if row['name'] == '番茄炒蛋')

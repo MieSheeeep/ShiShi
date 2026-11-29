@@ -76,6 +76,8 @@ class SuggestRequest(Match):
     preferences: list[str] = Field(default=[], max_length=8)
 class Selection(BaseModel):
     ids: list[int] = Field(min_length=1)
+class StarterRecipeSelection(BaseModel):
+    names: list[str]
 class Shopping(BaseModel):
     items: list[dict]
 class MealPlanBody(BaseModel):
@@ -125,18 +127,28 @@ def auth_policy():
 
 @app.post('/api/auth/register')
 def register(body: Credentials):
-    """注册账号并直接返回登录令牌，新账号会得到默认分组与演示食谱。"""
+    """注册账号并直接返回登录令牌，初始化默认标签分组。"""
     try:
         deploy_guard.check_registration(body.invite_code)
-        user = auth.create_user(engine, body.username, body.password)
+        user = auth.create_user(engine, body.username, body.password, bootstrap=store.bootstrap_user)
     except PermissionError as error:
         raise HTTPException(403, str(error))
     except LookupError as error:
         raise HTTPException(409, str(error))
     except ValueError as error:
         raise HTTPException(422, str(error))
-    store.bootstrap_user(engine, user['id'])
     return {'token': auth.issue_token(engine, user['id']), 'user': user}
+
+
+@app.get('/api/starter-recipes')
+def starter_recipes(user: dict = Depends(current_user)):
+    return {'items': store.starter_recipes()}
+
+
+@app.post('/api/starter-recipes/import')
+def import_starter_recipes(body: StarterRecipeSelection, user: dict = Depends(current_user)):
+    imported = store.import_starter_recipes(engine, user['id'], body.names)
+    return {'imported': imported, 'count': len(imported)}
 
 
 @app.post('/api/auth/login')
@@ -340,7 +352,7 @@ def generate_recipe(body: AIPrompt, user: dict = Depends(current_user)):
     raw['author'] = 'AI 生成草稿'
     names = [str(name).strip() for name in (raw.get('tags') or [])]
     picked = [tag for tag in choices if tag is not ai_tag and tag['name'] in names]
-    raw['tags'] = ([ai_tag] if ai_tag else []) + picked
+    raw['tags'] = [ai_tag or {'name': store.AI_TAG, 'group': '我的分类'}] + picked
     if not raw.get('cover'):
         raw['cover'] = ai_cover(raw.get('name', ''))
     return draft_v2(raw, kind='ai_generated', platform='manual')

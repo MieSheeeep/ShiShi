@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Check, KeyRound, LogOut, ShieldAlert, UserRound, X } from 'lucide-vue-next'
+import { Check, Compass, KeyRound, LogOut, ShieldAlert, UserRound, X } from 'lucide-vue-next'
 import { api, clearToken } from '../recipeEditing'
 import { AI_PROVIDERS } from '../aiProviders'
 import { RANK_RULE, rankTiers } from '../kitchenQuest'
@@ -8,7 +8,7 @@ import { notify } from '../toast'
 import XhsLogin from './XhsLogin.vue'
 
 const props = defineProps({ username: String, nickname: String, avatar: String, level: Object, meals: Number, initialTab: { type: String, default: 'account' } })
-const emit = defineEmits(['close', 'logout', 'avatar-changed', 'nickname-changed'])
+const emit = defineEmits(['close', 'logout', 'avatar-changed', 'nickname-changed', 'replay-onboarding'])
 
 const base = ref(''), model = ref(''), key = ref(''), hint = ref(''), picked = ref('')
 const aiBusy = ref(false), testing = ref(false), aiError = ref(''), aiOk = ref('')
@@ -241,6 +241,12 @@ async function deleteAccount() {
         <label>确认新密码<input v-model="confirmPassword" type="password" autocomplete="new-password" /></label>
         <div v-if="passwordError" class="alert" role="alert">{{ passwordError }}</div>
         <button class="primary wide" :class="{ 'is-saved': passwordSaved }" :disabled="passwordBusy || !oldPassword || !newPassword" @click="changePassword">{{ passwordBusy ? '更新中…' : passwordSaved ? '✓ 已更新' : '更新密码' }}</button>
+      </section>
+
+      <section v-if="tab === 'account'" class="account-block">
+        <h3><Compass :size="16" /> 新手引导</h3>
+        <p class="muted small">重新开启首次进入各页面的讲解卡片，并可再次挑选新手推荐菜谱。</p>
+        <button class="secondary wide" @click="emit('replay-onboarding')">重播新手引导</button>
       </section>
 
       <section v-if="tab === 'account'" class="account-block">

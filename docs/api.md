@@ -111,6 +111,8 @@
 
 名称必填；`amount` 与 `unit` 可为空，表示未记录用量。
 
+`GET /api/settings` 同时返回 `ingredients` 及其同值字段 `have`。没有库存和已保存设置时，三个数组均为空。写入仍使用 `ingredients` 和 `staples`。
+
 完整食品库存见[冰箱管理与兼容升级](fridge-management.md)。新版存在后，Settings 是同一库存的在库投影，已用完条目不参与采购、计划和库存找菜。旧 Settings 读写保持兼容。
 
 采购清单可选布尔字段 `pantry` 表示本次核对认为家中已有，可通过原 `PUT /api/shopping` 调整；兼容旧增强分支的 `at_home` 读取。菜单确认及用量修改规则见[菜单与采购](menu-shopping-flow.md)。
@@ -139,7 +141,9 @@
 | --- | --- | --- | --- |
 | GET | `/api/health` | 否 | 健康检查，返回 `{"status": "ok", "journal_mode": "..."}` |
 | GET | `/api/auth/policy` | 否 | 返回站点注册策略 `{"allow_register": true, "invite_required": false}` |
-| POST | `/api/auth/register` | 否 | 注册账号，返回令牌；开启 `SHISHI_INVITE_CODE` 时需附带 `invite_code`；新账号自动获得默认分组和 6 道演示食谱 |
+| POST | `/api/auth/register` | 否 | 注册账号，返回令牌并初始化默认标签分组；开启 `SHISHI_INVITE_CODE` 时需附带 `invite_code` |
+| GET | `/api/starter-recipes` | 是 | 只读获取 `{"items": [...]}`，每项含菜名、表情、耗时、份数、封面、标签、用料数和摘要 |
+| POST | `/api/starter-recipes/import` | 是 | 传入 `{"names": ["番茄炒蛋"]}`；按所选顺序导入，跳过未知名称与本账号同名食谱；返回 `{"imported": [...], "count": 1}`，数量以实际导入为准 |
 | POST | `/api/auth/login` | 否 | 账号密码登录，返回令牌 |
 | POST | `/api/auth/logout` | 是 | 退出登录，当前令牌失效 |
 | GET | `/api/auth/me` | 是 | 返回当前用户，用于前端恢复会话 |
@@ -210,4 +214,4 @@ Authorization: Bearer t...
 
 - 食谱、标签分组、标签、采购清单、常备食材都按账号隔离；不同用户可以使用相同的来源链接。
 - 升级前没有账号归属的本地数据（旧 `recipes`、`tag_groups`、清单与设置）会在**第一个账号注册时**整体交给该账号，避免旧收藏丢失。
-- 新注册的账号若没有认领到旧数据，会自动复制 6 道内置演示食谱与“我的分类 / 厨具 / 口味 / 四季”四个默认分组；「我的分类」下附带「AI」标签用于标记 AI 生成的食谱。
+- 新注册的账号若没有认领到旧数据，从空食谱库和空库存开始。默认标签分组为「我的分类」「四季」「厨具」「口味」，分组内没有预置标签。六道内置食谱可按需导入。

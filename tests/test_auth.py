@@ -38,7 +38,7 @@ def test_register_login_and_session_recovery(tmp_path, monkeypatch):
         assert data['user']['username'] == 'alice'
         assert data['token']
         assert c.get('/api/auth/me', headers=bearer(data['token'])).json()['username'] == 'alice'
-        assert len(c.get('/api/recipes', headers=bearer(data['token'])).json()) == 6
+        assert c.get('/api/recipes', headers=bearer(data['token'])).json() == []
         assert c.get('/api/tags', headers=bearer(data['token'])).json()['groups'][0]['name'] == '我的分类'
         login = c.post('/api/auth/login', json={'username': 'alice', 'password': 'secret123'})
         assert login.status_code == 200 and login.json()['token'] != data['token']

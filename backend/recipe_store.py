@@ -5,6 +5,7 @@
 """
 import json
 import sqlite3
+from contextlib import nullcontext
 
 from sqlalchemy import inspect, text
 
@@ -14,7 +15,6 @@ from backend.condiments import is_condiment
 from backend.seed import examples
 
 SEASON_GROUP = '四季'
-SEASONS = ('春天', '夏天', '秋天', '冬天')
 AI_TAG = 'AI'
 
 
@@ -131,17 +131,7 @@ def initialize(engine, seed=True):
             db.execute(text('UPDATE recipes SET body=:body WHERE id=:id'), {'id': rid, 'body': json.dumps(body, ensure_ascii=False)})
     backfill_demo_covers(engine)
     backfill_season_tags(engine)
-    backfill_ai_tag(engine)
     backfill_condiment_kinds(engine)
-
-
-def backfill_ai_tag(engine):
-    """为已有账号在「我的分类」下补一个 AI 标签，标记 AI 生成的食谱。"""
-    with engine.begin() as db:
-        users = [row['user_id'] for row in db.execute(text('SELECT DISTINCT user_id FROM tag_groups WHERE user_id IS NOT NULL')).mappings()]
-        for user_id in users:
-            group = _group(db, '我的分类', user_id)
-            _tag(db, group['id'], AI_TAG, user_id)
 
 
 def backfill_condiment_kinds(engine):
@@ -159,21 +149,20 @@ def backfill_condiment_kinds(engine):
 
 
 def backfill_season_tags(engine):
-    """为已有账号补上四季分组，并给内置演示食谱补四季标签。"""
+    """给已有演示食谱补上对应的四季标签。"""
     seasons = {item['name']: next(c['name'] for c in item['tags'] if c.get('group') == SEASON_GROUP) for item in examples()}
     with engine.begin() as db:
-        users = [row['user_id'] for row in db.execute(text('SELECT DISTINCT user_id FROM tag_groups WHERE user_id IS NOT NULL')).mappings()]
-        for user_id in users:
-            group = _group(db, SEASON_GROUP, user_id)
-            ids = {name: _tag(db, group['id'], name, user_id)['id'] for name in SEASONS}
-            for row in db.execute(text('SELECT id,body FROM recipes WHERE user_id=:user_id'), {'user_id': user_id}).all():
-                body = json.loads(row.body)
-                if body.get('source', {}).get('author') not in ('食拾示例', '掌勺计划示例'):
-                    continue
-                tid = ids.get(seasons.get(body.get('name')))
-                if tid and tid not in body.get('tag_ids', []):
-                    body['tag_ids'] = body.get('tag_ids', []) + [tid]
-                    db.execute(text('UPDATE recipes SET body=:body WHERE id=:id'), {'id': row.id, 'body': json.dumps(body, ensure_ascii=False)})
+        rows = db.execute(text('SELECT id,user_id,body FROM recipes WHERE user_id IS NOT NULL')).all()
+        for row in rows:
+            body = json.loads(row.body)
+            season = seasons.get(body.get('name'))
+            if not season or body.get('source', {}).get('author') not in ('食拾示例', '掌勺计划示例'):
+                continue
+            group = _group(db, SEASON_GROUP, row.user_id)
+            tid = _tag(db, group['id'], season, row.user_id)['id']
+            if tid not in body.get('tag_ids', []):
+                body['tag_ids'] = body.get('tag_ids', []) + [tid]
+                db.execute(text('UPDATE recipes SET body=:body WHERE id=:id'), {'id': row.id, 'body': json.dumps(body, ensure_ascii=False)})
 
 
 def backfill_demo_covers(engine):
@@ -191,10 +180,10 @@ def backfill_demo_covers(engine):
             db.execute(text('UPDATE recipes SET body=:body WHERE id=:id'), {'id': row.id, 'body': json.dumps(body, ensure_ascii=False)})
 
 
-def claim_legacy(engine, user_id):
+def claim_legacy(engine, user_id, *, connection=None):
     """把升级前没有归属的本地数据交给首个注册的账号。"""
     moved = 0
-    with engine.begin() as db:
+    with (engine.begin() if connection is None else nullcontext(connection)) as db:
         moved = db.execute(text('UPDATE recipes SET user_id=:user_id WHERE user_id IS NULL'), {'user_id': user_id}).rowcount
         db.execute(text('UPDATE tag_groups SET user_id=:user_id WHERE user_id IS NULL'), {'user_id': user_id})
         for key in ('pantry', 'seeded'):
@@ -209,29 +198,63 @@ def claim_legacy(engine, user_id):
     return moved > 0
 
 
-def seed_user(engine, user_id):
-    """为新账号复制内置演示食谱，方便直接体验完整流程。"""
+def starter_recipes():
+    """返回可供选择的内置食谱摘要。"""
+    fields = ('name', 'emoji', 'minutes', 'servings', 'cover', 'tags')
+    return [
+        {**{field: raw[field] for field in fields},
+         'ingredients_count': len(raw['ingredients']),
+         'summary': '、'.join(item['name'] for item in raw['ingredients'] if item['kind'] == '食材')}
+        for raw in examples()
+    ]
+
+
+def import_starter_recipes(engine, user_id, names: list[str]):
+    """按选择顺序导入本账号尚未保存的内置食谱。"""
+    available = {raw['name']: raw for raw in examples()}
+    selected = [available[name] for name in dict.fromkeys(names) if name in available]
+    if not selected:
+        return []
+    imported = []
     with engine.begin() as db:
-        for raw in examples():
+        db.exec_driver_sql('BEGIN IMMEDIATE')
+        rows = db.execute(text('SELECT body FROM recipes WHERE user_id=:user_id'), {'user_id': user_id})
+        existing = {json.loads(row.body)['name'] for row in rows}
+        for raw in selected:
+            if raw['name'] in existing:
+                continue
             body = Recipe.model_validate(raw).model_dump()
             body['original_snapshot'] = snapshot(body, 'example')
             body['tag_ids'] = tag_ids(db, body.pop('tags'), user_id)
-            db.execute(text('INSERT INTO recipes(user_id,source,body) VALUES(:user_id,NULL,:body)'), {'user_id': user_id, 'body': json.dumps(body, ensure_ascii=False)})
+            result = db.execute(text('INSERT INTO recipes(user_id,source,body) VALUES(:user_id,NULL,:body)'), {'user_id': user_id, 'body': json.dumps(body, ensure_ascii=False)})
+            imported.append(dict(body, id=result.lastrowid))
+        if imported:
+            tags = {tag['id']: tag for tag in _catalogue_tags(db, user_id)}
+            for recipe in imported:
+                recipe['tags'] = [tags[tid] for tid in recipe['tag_ids']]
+    return imported
 
 
-def bootstrap_user(engine, user_id):
-    """注册成功后准备默认分组与演示食谱；认领到旧数据的账号不再重复导入。"""
-    claimed = claim_legacy(engine, user_id)
-    with engine.begin() as db:
-        for name in ('我的分类', '厨具', '口味', SEASON_GROUP):
-            group = _group(db, name, user_id)
-            if name == SEASON_GROUP:
-                for season in SEASONS:
-                    _tag(db, group['id'], season, user_id)
-            if name == '我的分类':
-                _tag(db, group['id'], AI_TAG, user_id)
-    if not claimed:
-        seed_user(engine, user_id)
+def seed_user(engine, user_id):
+    """显式导入全部演示食谱。"""
+    return import_starter_recipes(engine, user_id, [raw['name'] for raw in examples()])
+
+
+def bootstrap_user(engine, user_id, *, connection=None):
+    """首个账号可认领旧数据，并为每个账号准备默认分组。"""
+    with (engine.begin() if connection is None else nullcontext(connection)) as db:
+        if connection is None:
+            db.exec_driver_sql('BEGIN IMMEDIATE')
+        first_account = db.execute(text('SELECT COUNT(*) FROM users')).scalar_one() <= 1
+        if first_account:
+            claim_legacy(engine, user_id, connection=db)
+        for name in ('我的分类', SEASON_GROUP, '厨具', '口味'):
+            _group(db, name, user_id)
+
+
+def _catalogue_tags(db, user_id):
+    condition, params = _owned(user_id)
+    return [dict(row) for row in db.execute(text(f'SELECT t.id,t.name,t.group_id,g.name AS "group" FROM tags t JOIN tag_groups g ON t.group_id=g.id WHERE g.{condition} ORDER BY t.rowid'), params).mappings()]
 
 
 def catalogue(engine, user_id=None):
@@ -239,7 +262,7 @@ def catalogue(engine, user_id=None):
     condition, params = _owned(user_id)
     with engine.connect() as db:
         groups = [dict(row) for row in db.execute(text(f'SELECT id,name FROM tag_groups WHERE {condition} ORDER BY rowid'), params).mappings()]
-        tags = [dict(row) for row in db.execute(text(f'SELECT t.id,t.name,t.group_id,g.name AS "group" FROM tags t JOIN tag_groups g ON t.group_id=g.id WHERE g.{condition} ORDER BY t.rowid'), params).mappings()]
+        tags = _catalogue_tags(db, user_id)
     return {'groups': groups, 'tags': tags}
 
 
@@ -375,7 +398,7 @@ def read_settings(engine, user_id):
     if inventory:
         from backend.fridge import pantry_view, state
         return pantry_view(state(engine, user_id))
-    body = json.loads(row.body) if row else {'ingredients': [], 'staples': ['盐', '油']}
+    body = json.loads(row.body) if row else {'ingredients': [], 'staples': []}
     for key in ('ingredients', 'staples'):
         items = body.get(key) or []
         body[key] = [{'name': item, 'amount': '', 'unit': ''} if isinstance(item, str) else item for item in items]

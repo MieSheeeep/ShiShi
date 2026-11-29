@@ -12,15 +12,36 @@ import { useCookingJournal } from './useCookingJournal.js'
 import { blankRecipe, api, clearToken, getToken, onUnauthorized } from './recipeEditing'
 import FridgeManager from './components/FridgeManager.vue'
 import MenuReview from './components/MenuReview.vue'
+import OnboardingWelcome from './components/OnboardingWelcome.vue'
+import PageGuideBanner from './components/PageGuideBanner.vue'
+import { PAGE_GUIDES, loadOnboarding, saveOnboarding, markWelcomeDone, shouldShowPageGuide, markPageSeen, muteAllGuides, resetOnboarding } from './onboarding'
 import { menuRecipes, restoreMenu, saveMenu } from './menuSelection'
 import { setAtHome, editAmount } from './shoppingState'
-import { toast } from './toast'
+import { notify, toast } from './toast'
 import { Leaf, Refrigerator, ShoppingBasket, Plus, Search, ArrowUpRight, Clock3, X, Check, Link, Pencil, Trash2, ArrowRight, ChefHat, Flame, Download, Sparkles, House, NotebookPen } from 'lucide-vue-next'
 const page=ref('recipes'), recipes=ref([]), query=ref(''), activeTags=ref([]), catalog=ref({groups:[],tags:[]}), tagManager=ref(false), selected=ref([]), detail=ref(null), editor=ref(null), importer=ref(false), url=ref(''), keyword=ref(''), aiPrompt=ref(''), importMeta=ref(null), busy=ref(false), notice=ref(''), error=ref(''), shopping=ref([]), have=ref([]), staples=ref([]), pantryStart=ref('inventory'), done=ref({}), barClosed=ref(false)
 const journal=useCookingJournal(), journalStarting=ref(false)
 const cookingBusy=computed(()=>busy.value||journalStarting.value||journal.finalizing||journal.saving)
 const accountOpen=ref(false), accountTab=ref('account'), aiDishes=ref([]), aiBusy=ref(false), aiError=ref(''), aiOpen=ref(true)
 const user=ref(null), authReady=ref(false), avatarUrl=ref(''), nickname=ref('')
+const onboarding=ref(loadOnboarding()), welcomeOpen=ref(false), newAccount=ref(false), recipesReady=ref(false)
+const showPageGuide=computed(()=>Boolean(user.value&&!welcomeOpen.value&&shouldShowPageGuide(onboarding.value,page.value)))
+const recipeNames=computed(()=>recipes.value.map(r=>r.name))
+function syncOnboarding(next){
+  if(!user.value)return
+  onboarding.value=next
+  saveOnboarding(user.value.id,next)
+}
+function closeWelcome(){welcomeOpen.value=false;syncOnboarding(markWelcomeDone(onboarding.value))}
+async function handleStarterImported(count){
+  const account=user.value?.id
+  closeWelcome()
+  notify(count?`已加入 ${count} 道新手推荐菜`:'本次加入了 0 道新食谱')
+  try{await load()}catch(e){if(user.value?.id===account)error.value='食谱刷新失败：'+e.message}
+}
+function dismissPageGuide(){syncOnboarding(markPageSeen(onboarding.value,page.value))}
+function mutePageGuides(){syncOnboarding(muteAllGuides(onboarding.value))}
+function replayOnboarding(){if(!user.value)return;onboarding.value=resetOnboarding(user.value.id);accountOpen.value=false;welcomeOpen.value=true}
 const nav=[['recipes','首页',House,'首页'],['pantry','按食材搜菜',Refrigerator,'搜菜'],['today','厨房闯关',Flame,'闯关'],['records','下厨记录',NotebookPen,'记录']]
 const pageLabel=computed(()=>({menu:'本次菜单',shopping:'采购清单'})[page.value]||nav.find(n=>n[0]===page.value)?.[1])
 watch(page,(value)=>{window.scrollTo({top:0});if(value==='records')journal.loadRecords({page:1,state:'completed',month:'',dish_key:''}).catch(()=>{})})
@@ -49,14 +70,21 @@ const completed=computed(()=>buyList.value.filter(i=>i.checked).length)
 const clearConfirm=ref(false),cancelConfirm=ref(false),shoppingSaving=ref(false)
 watch(completed,()=>{if(completed.value!==buyList.value.length)clearConfirm.value=false})
 function flash(msg){notice.value=msg;setTimeout(()=>notice.value='',3500)}
-async function load(){const account=user.value?.id;const [rows,tags]=await Promise.all([api('/recipes'),api('/tags')]);if(!account||user.value?.id!==account)return;recipes.value=rows;catalog.value=tags;activeTags.value=activeTags.value.filter(id=>tags.tags.some(t=>t.id===id));if(detail.value)detail.value=rows.find(r=>r.id===detail.value.id)||null}
+async function load(){const account=user.value?.id;const [rows,tags]=await Promise.all([api('/recipes'),api('/tags')]);if(!account||user.value?.id!==account)return;recipes.value=rows;recipesReady.value=true;catalog.value=tags;activeTags.value=activeTags.value.filter(id=>tags.tags.some(t=>t.id===id));if(detail.value)detail.value=rows.find(r=>r.id===detail.value.id)||null}
 async function start(){const account=user.value?.id;if(!account)return;try{await Promise.all([load(),journal.loadAccount(account)]);if(user.value?.id!==account)return;selected.value=restoreMenu(localStorage,account).filter(id=>recipes.value.some(r=>r.id===id));const [items,settings,avatar,profileName]=await Promise.all([api('/shopping'),api('/settings'),api('/profile/avatar'),api('/profile/nickname')]);if(user.value?.id!==account)return;shopping.value=items;have.value=settings.ingredients;staples.value=settings.staples;avatarUrl.value=avatar.url||'';nickname.value=profileName.nickname||''}catch(e){if(user.value?.id===account)error.value=e.message}}
 function setAvatar(value){avatarUrl.value=value||''}
 function setNickname(value){nickname.value=value||''}
 function inventoryChanged(settings){have.value=settings.ingredients;staples.value=settings.staples;aiDishes.value=[]}
-function leave(){journal.reset();journalStarting.value=false;user.value=null;page.value='recipes';pantryStart.value='inventory';recipes.value=[];catalog.value={groups:[],tags:[]};shopping.value=[];selected.value=[];done.value={};managing.value=false;picked.value=[];deleteConfirm.value=false;showMenu.value=false;detail.value=null;editor.value=null;tagManager.value=false;importer.value=false;have.value=[];staples.value=[];error.value='';activeTags.value=[];query.value='';listPage.value=1;barClosed.value=false;accountOpen.value=false;aiDishes.value=[];aiError.value='';avatarUrl.value='';nickname.value=''}
-async function authenticated(data){leave();user.value=data.user;await start()}
-async function boot(){if(!getToken()){authReady.value=true;return}try{user.value=await api('/auth/me')}catch{clearToken()}authReady.value=true;if(user.value)await start()}
+function leave(){journal.reset();journalStarting.value=false;user.value=null;page.value='recipes';pantryStart.value='inventory';recipes.value=[];catalog.value={groups:[],tags:[]};shopping.value=[];selected.value=[];done.value={};managing.value=false;picked.value=[];deleteConfirm.value=false;showMenu.value=false;detail.value=null;editor.value=null;tagManager.value=false;importer.value=false;have.value=[];staples.value=[];error.value='';activeTags.value=[];query.value='';listPage.value=1;barClosed.value=false;accountOpen.value=false;aiDishes.value=[];aiError.value='';avatarUrl.value='';nickname.value='';welcomeOpen.value=false;onboarding.value={welcomeDone:true,seenPages:[],guidesMuted:false}}
+async function authenticated(data){
+  leave()
+  user.value=data.user
+  onboarding.value=loadOnboarding(user.value.id)
+  newAccount.value=Boolean(data.isNewUser)
+  welcomeOpen.value=newAccount.value&&!onboarding.value.welcomeDone
+  await start()
+}
+async function boot(){if(!getToken()){authReady.value=true;return}try{user.value=await api('/auth/me')}catch{clearToken()}authReady.value=true;if(user.value){onboarding.value=loadOnboarding(user.value.id);await start()}}
 async function signOut(){try{await api('/auth/logout','POST')}catch{}clearToken();leave()}
 onUnauthorized(leave)
 onMounted(boot)
@@ -112,15 +140,24 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
   <main>
     <header class="topbar"><span>我的厨房 <span class="slash">/</span> {{pageLabel}}</span><span class="top-right"><span class="top-tip"><Leaf :size="14"/> 每一份收藏，都是下一餐的灵感</span><button class="top-account top-account-btn" @click="openAccount" title="账号管理"><i></i>{{user.username}}</button></span></header>
     <div class="content">
+      <PageGuideBanner v-if="showPageGuide" :key="page" :guide="PAGE_GUIDES[page]" @dismiss="dismissPageGuide" @mute="mutePageGuides"/>
       <div v-if="error&&!editor&&!importer" class="alert" role="alert">{{error}}<button @click="error=''">×</button></div>
       <template v-if="page==='recipes'">
         <section class="page-heading"><h1>食谱库<span class="title-dot">。</span></h1><button class="primary" @click="importer=true;error=''"><Plus :size="16"/> 导入食谱</button></section>
+        <section v-if="recipesReady&&!recipes.length" class="onboarding-empty">
+          <h2>你的食谱库还是空的</h2>
+          <div class="onboarding-actions">
+            <button type="button" class="primary" @click="welcomeOpen=true">挑几道新手推荐菜</button>
+            <button type="button" class="secondary" @click="importer=true;error=''">导入食谱</button>
+            <button type="button" class="secondary" @click="edit()">手写食谱</button>
+          </div>
+        </section>
         <DailyFeature @collect="edit"/>
         <section class="library-tools"><label class="search"><Search :size="16"/><input v-model="query" placeholder="搜索菜名、食材或标签" aria-label="搜索食谱"/></label></section>
         <div class="filter-toolbar"><div class="filter-groups"><div v-for="group in filterGroups" :key="group.id" class="tag-choice-group"><strong>{{group.name}}</strong><div class="tag-options"><button v-for="tag in group.tags" :key="tag.id" :class="{chosen:activeTags.includes(tag.id)}" :aria-pressed="activeTags.includes(tag.id)" @click="toggleTag(tag.id)">{{tag.name}}</button></div></div><button v-if="activeTags.length" class="text-button" @click="activeTags=[]">清除</button></div><div class="library-actions"><button class="text-button" @click="tagManager=true">标签</button><button class="text-button" @click="edit()"><Plus :size="14"/>手写</button><button v-if="!managing" class="text-button" @click="startManage">管理</button></div></div>
         <div class="recipe-grid"><article v-for="(r,index) in pagedRecipes" :key="r.id" class="recipe-card" :class="{picked:picked.includes(r.id)}" @click="managing?pickRecipe(r.id):detail=r"><div class="card-art" :class="['tone-'+(index%6),{'has-cover':r.cover}]"><img v-if="r.cover" class="card-cover" :src="r.cover" :alt="r.name+'成品图'" loading="lazy"/><span v-else class="food-emoji">{{r.emoji||'🍲'}}</span><span class="card-source">{{sourceLabel(r)}}</span><button class="select-recipe" :class="{checked:managing?picked.includes(r.id):selected.includes(r.id)}" @click.stop="managing?pickRecipe(r.id):toggle(r.id)" :aria-label="(managing?'选择删除':'选择')+r.name"><Check v-if="managing?picked.includes(r.id):selected.includes(r.id)" :size="16"/><Plus v-else :size="16"/></button></div><div class="card-body"><div class="card-title"><h3>{{r.name}}</h3><ArrowUpRight :size="16"/></div><p>{{r.ingredients.slice(0,3).map(i=>i.name).join(' · ')}}</p><div class="card-bottom"><span class="small-tag">{{r.tags.slice(0,2).map(t=>t.name).join(' · ')||'未分类'}}</span><span><Clock3 :size="12"/>{{r.minutes? r.minutes+' 分钟':'未注明'}}</span></div></div></article><button class="add-card" @click="importer=true;error='' "><span><Plus :size="22"/></span><strong>导入新食谱</strong><p>豆果、小红书或 AI 生成</p></button></div>
         <div class="recipe-pager" v-if="pageCount>1"><button class="text-button" :disabled="listPage<=1" @click="gotoPage(listPage-1)">上一页</button><span class="pager-info">{{listPage}} / {{pageCount}}</span><button class="text-button" :disabled="listPage>=pageCount" @click="gotoPage(listPage+1)">下一页</button></div>
-        <p v-if="!filtered.length" class="empty">还没有匹配的食谱，换个词或导入一道新菜吧。</p>
+        <p v-if="recipes.length&&!filtered.length" class="empty">还没有匹配的食谱，换个词或导入一道新菜吧。</p>
       </template>
       <FridgeManager v-if="page==='pantry'" :recipes="recipes" :selected="selected" :initial-view="pantryStart" @change="inventoryChanged" @detail="detail=$event" @select="toggle" @cook="beginCooking([$event])" @generated="editor=$event;importMeta=null" @open-ai-settings="openAiSettings"/>
       <CookingWorkspace v-if="page==='today'" :journal="journal" :recipes="recipes" :pantry-count="have.length+staples.length" @browse="page='recipes'" @pantry="goPantry" @records="page='records'" @start-recipe="beginCooking([$event])"/>
@@ -140,7 +177,9 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
   <RecipeEditor v-if="editor" :key="importMeta?importMeta.index:'editor'" :recipe="editor" :catalog="catalog" :busy="busy" :error="error" :search-meta="importMeta" @cancel="editor=null;importMeta=null" @save="save" @next="nextImport" @catalog-change="load" @manage-tags="tagManager=true"/>
   <RecipeDetail v-if="detail" :key="detail.id" :recipe="detail" :done="done" :selected="selected.includes(detail.id)" @close="detail=null" @edit="edit" @remove="remove" @toggle="toggle" @cook="beginCooking([$event])"/>
   <TagManager v-if="tagManager" :catalog="catalog" @close="tagManager=false" @changed="load"/>
-  <AccountPanel v-if="accountOpen" :username="user.username" :nickname="nickname" :avatar="avatarUrl" :level="journal.summary.level" :meals="journal.summary.meals" :initial-tab="accountTab" @close="accountOpen=false" @logout="signOut" @avatar-changed="setAvatar" @nickname-changed="setNickname"/>
+  <AccountPanel v-if="accountOpen" :username="user.username" :nickname="nickname" :avatar="avatarUrl" :level="journal.summary.level" :meals="journal.summary.meals" :initial-tab="accountTab" @close="accountOpen=false" @logout="signOut" @avatar-changed="setAvatar" @nickname-changed="setNickname" @replay-onboarding="replayOnboarding"/>
+  <OnboardingWelcome v-if="welcomeOpen" :is-new-user="newAccount&&!recipes.length" :existing-names="recipeNames"
+    @dismiss="closeWelcome" @imported="handleStarterImported"/>
 
 </div>
 </template>

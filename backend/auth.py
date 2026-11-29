@@ -66,17 +66,21 @@ def clean_username(username):
     return name
 
 
-def create_user(engine, username, password):
+def create_user(engine, username, password, bootstrap=None):
     """注册账号；用户名重复抛 LookupError，格式不合法抛 ValueError。"""
     name = clean_username(username)
     if not PASSWORD_MIN <= len(password) <= PASSWORD_MAX:
         raise ValueError(f'密码长度需在 {PASSWORD_MIN} 到 {PASSWORD_MAX} 个字符之间')
     created = _clock(_now())
+    password_hash = hash_password(password)
     with engine.begin() as db:
+        db.exec_driver_sql('BEGIN IMMEDIATE')
         if db.execute(text('SELECT id FROM users WHERE username=:name'), {'name': name}).first():
             raise LookupError('这个用户名已经被注册')
-        result = db.execute(text('INSERT INTO users(username,password_hash,created_at) VALUES(:name,:password,:created)'), {'name': name, 'password': hash_password(password), 'created': created})
+        result = db.execute(text('INSERT INTO users(username,password_hash,created_at) VALUES(:name,:password,:created)'), {'name': name, 'password': password_hash, 'created': created})
         user_id = result.lastrowid
+        if bootstrap is not None:
+            bootstrap(engine, user_id, connection=db)
     return {'id': user_id, 'username': name, 'created_at': created}
 
 

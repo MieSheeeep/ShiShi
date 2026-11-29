@@ -40,5 +40,4 @@ def test_first_account_claims_data_and_later_accounts_start_fresh(tmp_path, monk
 
         second = c.post('/api/auth/register', json={'username': 'second', 'password': 'shishi123'}).json()['token']
         other = c.get('/api/recipes', headers={'Authorization': 'Bearer ' + second}).json()
-        assert len(other) == 6
-        assert all(row['name'] != '迁移前的红烧肉' for row in other)
+        assert other == []

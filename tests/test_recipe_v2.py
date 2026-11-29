@@ -30,6 +30,12 @@ def sign_in(c):
     c.headers.update({'Authorization':'Bearer '+token})
     return c
 
+
+def import_starters(c, *names):
+    response = c.post('/api/starter-recipes/import', json={'names': list(names)})
+    assert response.status_code == 200
+    assert response.json()['count'] == len(names)
+
 def test_migration_backs_up_and_preserves_old_image_pairing(tmp_path):
     path=tmp_path/'legacy.db';engine=create_engine('sqlite:///'+str(path))
     with engine.begin() as db:
@@ -109,9 +115,10 @@ def test_duplicate_step_ids_and_empty_steps_rejected(tmp_path,monkeypatch):
 
 def test_seasons_group_and_demo_recipe_tags(tmp_path,monkeypatch):
     c=client_for(tmp_path,monkeypatch);sign_in(c)
+    import_starters(c, '番茄炒蛋', '南瓜小米粥')
     tags=c.get('/api/tags').json()
     group=next(g for g in tags['groups'] if g['name']=='四季')
-    assert [t['name'] for t in tags['tags'] if t['group_id']==group['id']]==['春天','夏天','秋天','冬天']
+    assert [t['name'] for t in tags['tags'] if t['group_id']==group['id']]==['夏天','秋天']
     rows=c.get('/api/recipes').json()
     tomato=next(r for r in rows if r['name']=='番茄炒蛋')
     assert {t['name'] for t in tomato['tags']}=={'快手菜','夏天'}
@@ -121,6 +128,7 @@ def test_seasons_group_and_demo_recipe_tags(tmp_path,monkeypatch):
 
 def test_pantry_items_keep_amount_and_unit(tmp_path,monkeypatch):
     c=client_for(tmp_path,monkeypatch);sign_in(c)
+    import_starters(c, '番茄炒蛋')
     c.put('/api/settings',json={'ingredients':[{'name':'番茄','amount':'2','unit':'个'}],'staples':['黄油']})
     body=c.get('/api/settings').json()
     assert body['ingredients']==[{'name':'番茄','amount':'2','unit':'个'}]
@@ -133,6 +141,7 @@ def test_pantry_items_keep_amount_and_unit(tmp_path,monkeypatch):
 
 def test_shopping_marks_items_already_in_pantry(tmp_path,monkeypatch):
     c=client_for(tmp_path,monkeypatch);sign_in(c)
+    import_starters(c, '番茄炒蛋')
     c.put('/api/settings',json={'ingredients':[{'name':'番茄','amount':'2','unit':'个'}],'staples':[]})
     tomato=next(r for r in c.get('/api/recipes').json() if r['name']=='番茄炒蛋')
     items=c.post('/api/shopping',json={'ids':[tomato['id']]}).json()
@@ -145,6 +154,7 @@ def test_shopping_marks_items_already_in_pantry(tmp_path,monkeypatch):
 
 def test_shopping_subtracts_pantry_amount_with_unit_conversion(tmp_path,monkeypatch):
     c=client_for(tmp_path,monkeypatch);sign_in(c)
+    import_starters(c, '香煎土豆')
     c.put('/api/settings',json={'ingredients':[{'name':'土豆','amount':'0.4','unit':'千克'}],'staples':[]})
     potato=next(r for r in c.get('/api/recipes').json() if r['name']=='香煎土豆')
     items=c.post('/api/shopping',json={'ids':[potato['id']]}).json()
@@ -156,6 +166,7 @@ def test_shopping_subtracts_pantry_amount_with_unit_conversion(tmp_path,monkeypa
 
 def test_shopping_treats_uncomparable_or_unquantified_pantry_as_enough(tmp_path,monkeypatch):
     c=client_for(tmp_path,monkeypatch);sign_in(c)
+    import_starters(c, '番茄炒蛋')
     c.put('/api/settings',json={'ingredients':[{'name':'番茄','amount':'500','unit':'克'},{'name':'鸡蛋','amount':'','unit':''}],'staples':[]})
     tomato=next(r for r in c.get('/api/recipes').json() if r['name']=='番茄炒蛋')
     items={item['name']:item for item in c.post('/api/shopping',json={'ids':[tomato['id']]}).json()}
@@ -211,6 +222,7 @@ def test_ai_settings_are_masked_saved_per_account_and_used_for_generation(tmp_pa
 
 def test_ai_draft_only_keeps_tags_from_catalog(tmp_path,monkeypatch):
     c=client_for(tmp_path,monkeypatch);sign_in(c)
+    import_starters(c, '番茄炒蛋')
     import backend.main as module
     monkeypatch.setattr(module.ai_recipe,'generate',lambda prompt,settings,tags:
         {'name':'AI 炒饭','ingredients':[{'name':'米饭','amount':'1碗'}],'steps':['炒'],'tags':['快手菜','不存在的标签']})
@@ -287,4 +299,4 @@ def test_delete_account_removes_only_its_own_data(tmp_path,monkeypatch):
     fresh=c.post('/api/auth/register',json={'username':'tester','password':'shishi123'}).json()
     c.headers.update({'Authorization':'Bearer '+fresh['token']})
     names=[row['name'] for row in c.get('/api/recipes').json()]
-    assert '测试食谱' not in names and len(names)==6
+    assert names == []
