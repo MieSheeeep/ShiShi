@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import RecipeEditor from './components/RecipeEditor.vue'
 import RecipeDetail from './components/RecipeDetail.vue'
+import ConfirmDialog from './components/ConfirmDialog.vue'
 import TagManager from './components/TagManager.vue'
 import LoginView from './components/LoginView.vue'
 import DailyFeature from './components/DailyFeature.vue'
@@ -14,17 +15,23 @@ import FridgeManager from './components/FridgeManager.vue'
 import MenuReview from './components/MenuReview.vue'
 import OnboardingWelcome from './components/OnboardingWelcome.vue'
 import PageGuideBanner from './components/PageGuideBanner.vue'
-import { PAGE_GUIDES, loadOnboarding, saveOnboarding, markWelcomeDone, shouldShowPageGuide, markPageSeen, muteAllGuides, resetOnboarding } from './onboarding'
+import ChefEmblem from './components/ChefEmblem.vue'
+import CraftLoader from './components/CraftLoader.vue'
+import CraftIllustration from './components/CraftIllustration.vue'
+import TonightPicker from './components/TonightPicker.vue'
+import { loadOnboarding, saveOnboarding, markWelcomeDone, shouldShowPageGuide, markPageSeen, muteAllGuides, resetOnboarding } from './onboarding'
 import { menuRecipes, restoreMenu, saveMenu } from './menuSelection'
 import { setAtHome, editAmount } from './shoppingState'
 import { notify, toast } from './toast'
 import { Leaf, Refrigerator, ShoppingBasket, Plus, Search, ArrowUpRight, Clock3, X, Check, Link, Pencil, Trash2, ArrowRight, ChefHat, Flame, Download, Sparkles, House, NotebookPen } from 'lucide-vue-next'
 const page=ref('recipes'), recipes=ref([]), query=ref(''), activeTags=ref([]), catalog=ref({groups:[],tags:[]}), tagManager=ref(false), selected=ref([]), detail=ref(null), editor=ref(null), importer=ref(false), url=ref(''), keyword=ref(''), aiPrompt=ref(''), importMeta=ref(null), busy=ref(false), notice=ref(''), error=ref(''), shopping=ref([]), have=ref([]), staples=ref([]), pantryStart=ref('inventory'), done=ref({}), barClosed=ref(false)
 const journal=useCookingJournal(), journalStarting=ref(false)
+const deleteTarget=ref(null), deleteBusy=ref(false), deleteError=ref('')
 const cookingBusy=computed(()=>busy.value||journalStarting.value||journal.finalizing||journal.saving)
 const accountOpen=ref(false), accountTab=ref('account'), aiDishes=ref([]), aiBusy=ref(false), aiError=ref(''), aiOpen=ref(true)
 const user=ref(null), authReady=ref(false), avatarUrl=ref(''), nickname=ref('')
 const onboarding=ref(loadOnboarding()), welcomeOpen=ref(false), newAccount=ref(false), recipesReady=ref(false)
+const tonightOpen=ref(false)
 const showPageGuide=computed(()=>Boolean(user.value&&!welcomeOpen.value&&shouldShowPageGuide(onboarding.value,page.value)))
 const recipeNames=computed(()=>recipes.value.map(r=>r.name))
 function syncOnboarding(next){
@@ -33,7 +40,8 @@ function syncOnboarding(next){
   saveOnboarding(user.value.id,next)
 }
 function closeWelcome(){welcomeOpen.value=false;syncOnboarding(markWelcomeDone(onboarding.value))}
-async function handleStarterImported(count){
+async function handleStarterImported(data){
+  const count = typeof data === 'number' ? data : (data?.count ?? 0)
   const account=user.value?.id
   closeWelcome()
   notify(count?`已加入 ${count} 道新手推荐菜`:'本次加入了 0 道新食谱')
@@ -75,7 +83,7 @@ async function start(){const account=user.value?.id;if(!account)return;try{await
 function setAvatar(value){avatarUrl.value=value||''}
 function setNickname(value){nickname.value=value||''}
 function inventoryChanged(settings){have.value=settings.ingredients;staples.value=settings.staples;aiDishes.value=[]}
-function leave(){journal.reset();journalStarting.value=false;user.value=null;page.value='recipes';pantryStart.value='inventory';recipes.value=[];catalog.value={groups:[],tags:[]};shopping.value=[];selected.value=[];done.value={};managing.value=false;picked.value=[];deleteConfirm.value=false;showMenu.value=false;detail.value=null;editor.value=null;tagManager.value=false;importer.value=false;have.value=[];staples.value=[];error.value='';activeTags.value=[];query.value='';listPage.value=1;barClosed.value=false;accountOpen.value=false;aiDishes.value=[];aiError.value='';avatarUrl.value='';nickname.value='';welcomeOpen.value=false;onboarding.value={welcomeDone:true,seenPages:[],guidesMuted:false}}
+function leave(){deleteTarget.value=null;journal.reset();journalStarting.value=false;user.value=null;page.value='recipes';pantryStart.value='inventory';recipes.value=[];catalog.value={groups:[],tags:[]};shopping.value=[];selected.value=[];done.value={};managing.value=false;picked.value=[];deleteConfirm.value=false;showMenu.value=false;detail.value=null;editor.value=null;tagManager.value=false;importer.value=false;have.value=[];staples.value=[];error.value='';activeTags.value=[];query.value='';listPage.value=1;barClosed.value=false;accountOpen.value=false;aiDishes.value=[];aiError.value='';avatarUrl.value='';nickname.value='';welcomeOpen.value=false;onboarding.value={welcomeDone:true,seenPages:[],guidesMuted:false}}
 async function authenticated(data){
   leave()
   user.value=data.user
@@ -95,7 +103,34 @@ async function searchImport(){busy.value=true;error.value='';try{const r=await a
 async function nextImport(){busy.value=true;error.value='';try{const r=await api('/imports/search','POST',{keyword:importMeta.value.keyword,index:importMeta.value.index+1});editor.value=r.draft;importMeta.value=r.meta}catch(e){error.value=e.message}finally{busy.value=false}}
 async function aiGenerate(){busy.value=true;error.value='';try{editor.value=await api('/imports/generate','POST',{prompt:aiPrompt.value});importMeta.value=null;importer.value=false;flash('AI 已生成草稿，请核对后保存')}catch(e){error.value=e.message}finally{busy.value=false}}
 async function save(value){busy.value=true;error.value='';try{const r=value||editor.value;await api('/recipes'+(r.id?'/'+r.id:''),r.id?'PUT':'POST',r);editor.value=null;importMeta.value=null;await load();flash('已保存到我的食谱')}catch(e){error.value=e.message}finally{busy.value=false}}
-async function remove(r){if(!confirm('确定删除「'+r.name+'」吗？'))return;try{await api('/recipes/'+r.id,'DELETE');detail.value=null;selected.value=selected.value.filter(id=>id!==r.id);await load();flash('食谱已删除')}catch(e){error.value=e.message}}
+function remove(recipe) {
+  deleteError.value = ''
+  deleteTarget.value = recipe
+}
+
+async function confirmRemove() {
+  const recipe = deleteTarget.value
+  const account = user.value
+  if (!recipe || deleteBusy.value) return
+  deleteBusy.value = true
+  deleteError.value = ''
+  try {
+    await api('/recipes/' + recipe.id, 'DELETE')
+    if (user.value !== account) return
+    deleteTarget.value = null
+    detail.value = null
+    selected.value = selected.value.filter(id => id !== recipe.id)
+    recipes.value = recipes.value.filter(item => item.id !== recipe.id)
+    notify('食谱已删除')
+    await load()
+  } catch (e) {
+    if (user.value !== account) return
+    if (deleteTarget.value === recipe) deleteError.value = e.message
+    else error.value = e.message
+  } finally {
+    deleteBusy.value = false
+  }
+}
 function toggle(id){
   if(selected.value.includes(id)){selected.value=selected.value.filter(x=>x!==id);return}
   selected.value=[...selected.value,id];barClosed.value=false
@@ -126,25 +161,32 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
 </script>
 
 <template>
-<div v-if="!authReady" class="auth-screen"><span class="muted">正在恢复会话…</span></div>
+<div v-if="!authReady" class="auth-screen"><CraftLoader label="正在推开厨房门…" /></div>
 <LoginView v-else-if="!user" @authenticated="authenticated"/>
 <div v-else class="layout" :class="{'has-selection':selected.length}">
   <aside class="sidebar">
-    <a class="brand" href="#" @click.prevent="page='recipes'"><span class="brand-symbol"><Leaf :size="25"/></span><span>掌勺计划<small>CHEF PLAN</small></span></a>
+    <a class="brand" href="#" @click.prevent="page='recipes'"><span class="brand-symbol"><ChefEmblem :size="25" /></span><span>掌勺计划<small>CHEF PLAN</small></span></a>
     <div class="mobile-profile"><span class="mobile-nickname">{{ nickname || user.username }}</span><button class="mobile-avatar" @click="openAccount" :aria-label="'账号管理：' + (nickname || user.username)" title="账号管理"><img v-if="avatarUrl" :src="avatarUrl" alt="" /><template v-else>{{ (nickname || user.username).slice(0, 1) }}</template></button></div>
     <p class="sidebar-label">我的厨房</p>
     <nav aria-label="厨房导航"><button v-for="[id,label,icon,shortLabel] in nav" :key="id" :class="{active:page===id}" :aria-current="page===id?'page':undefined" @click="navigate(id)" :aria-label="label"><component :is="icon" :size="19"/><span class="nav-label">{{label}}</span><span class="mobile-nav-label" aria-hidden="true">{{shortLabel}}</span></button></nav>
     <div class="sidebar-note"><span>一餐一饭，好好生活。</span><p>把散落的好味道，<br>收进自己的小厨房。</p><Leaf :size="40" stroke-width="1"/></div>
-    <div class="profile"><button class="avatar" @click="openAccount" aria-label="账号管理" title="账号管理"><img v-if="avatarUrl" :src="avatarUrl" alt="我的头像"/><template v-else>{{user.username.slice(0,1)}}</template></button><div class="profile-meta"><strong>{{nickname||user.username}}</strong><small class="profile-level">{{journal.summary.level.title}} · {{journal.summary.level.stars}} 星</small></div></div>
+    <div class="profile"><button class="avatar craft-tip-below" @click="openAccount" aria-label="账号管理" data-tip="账号管理、段位与引导"><img v-if="avatarUrl" :src="avatarUrl" alt="我的头像"/><template v-else>{{user.username.slice(0,1)}}</template></button><div class="profile-meta"><strong>{{nickname||user.username}}</strong><small class="profile-level">{{journal.summary.level.title}} · {{journal.summary.level.stars}} 星</small></div></div>
   </aside>
   <main>
     <header class="topbar"><span>我的厨房 <span class="slash">/</span> {{pageLabel}}</span><span class="top-right"><span class="top-tip"><Leaf :size="14"/> 每一份收藏，都是下一餐的灵感</span><button class="top-account top-account-btn" @click="openAccount" title="账号管理"><i></i>{{user.username}}</button></span></header>
     <div class="content">
-      <PageGuideBanner v-if="showPageGuide" :key="page" :guide="PAGE_GUIDES[page]" @dismiss="dismissPageGuide" @mute="mutePageGuides"/>
+      <PageGuideBanner v-if="showPageGuide" :key="page" :page="page" @dismiss="dismissPageGuide" @mute-all="mutePageGuides" />
       <div v-if="error&&!editor&&!importer" class="alert" role="alert">{{error}}<button @click="error=''">×</button></div>
       <template v-if="page==='recipes'">
-        <section class="page-heading"><h1>食谱库<span class="title-dot">。</span></h1><button class="primary" @click="importer=true;error=''"><Plus :size="16"/> 导入食谱</button></section>
+        <section class="page-heading">
+          <h1>食谱库<span class="title-dot">。</span></h1>
+          <div class="heading-actions">
+            <button v-if="recipes.length >= 2" type="button" class="secondary" @click="tonightOpen = true"><Sparkles :size="15" /> 今晚吃什么</button>
+            <button class="primary craft-tip-below" data-tip="支持豆果、小红书链接与 AI 生成" @click="importer=true;error=''"><Plus :size="16"/> 导入食谱</button>
+          </div>
+        </section>
         <section v-if="recipesReady&&!recipes.length" class="onboarding-empty">
+          <CraftIllustration src="/illustrations/empty-kitchen.jpg" size="md" steam />
           <h2>你的食谱库还是空的</h2>
           <div class="onboarding-actions">
             <button type="button" class="primary" @click="welcomeOpen=true">挑几道新手推荐菜</button>
@@ -164,8 +206,12 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
       <KitchenFootprints v-if="page==='records'" :journal="journal" :recipes="recipes" @browse="page='recipes'" @cook="openCooking"/>
       <div v-if="page==='menu'||page==='shopping'" class="shopping-flow-nav" aria-label="菜单与采购"><button :class="{chosen:page==='menu'}" @click="openMenu">本次菜单（{{selected.length}}）</button><button :class="{chosen:page==='shopping'}" @click="page='shopping'">采购清单</button></div>
       <MenuReview v-if="page==='menu'" :recipes="selectedRecipes" :busy="busy" :has-list="shopping.length>0" @remove="removeSelected" @browse="page='recipes'" @match="goPantry" @generate="generate" @detail="detail=$event" @shopping="page='shopping'"/>
-      <template v-if="page==='shopping'"><section class="page-heading"><div><div class="eyebrow">A LITTLE PREPARATION</div><h1>采购清单<span class="title-dot">.</span></h1><p>把几道菜的材料，整理成一次从容的采购。</p></div><div class="heading-actions"><button v-if="buyList.length" class="secondary" @click="exportList"><Download :size="17"/> 导出清单</button></div></section><section v-if="shopping.length" class="shopping-panel"><div class="shopping-heading"><strong>这次要买的材料</strong><span>{{completed}} / {{buyList.length}} 已备齐</span></div><div class="progress"><span :style="{width:(buyList.length?completed/buyList.length*100:0)+'%'}"></span></div><div v-for="(item,index) in buyList" :key="index" class="shopping-row" :class="{isdone:item.checked}"><input type="checkbox" v-model="item.checked" :disabled="shoppingSaving" @change="persist" :aria-label="'已备齐'+item.name"/><div><strong>{{item.name}}</strong><button class="text-button pantry-toggle" :disabled="shoppingSaving" @click="markHome(item,true)">家里已备足</button><details><summary>{{item.sources.length}} 份用料来源</summary><p v-for="s in item.sources">{{s.recipe}}：{{s.original}}</p></details><p v-if="item.pantryNote" class="pantry-note">{{item.pantryNote}}</p></div><input class="amount-input" v-model="item.amount" :disabled="shoppingSaving" @change="amountChanged(item)" @keydown.enter="$event.target.blur()" :aria-label="item.name+'用量'"/></div><p v-if="!buyList.length" class="empty">这次的材料冰箱里都有了，不用再买。</p><div v-if="pantryList.length" class="pantry-have"><strong>冰箱里已有，不计入清单</strong><div class="chip-row"><span v-for="item in pantryList" :key="item.name" class="pantry-chip">{{item.name}}<em v-if="item.amount">{{item.amount}}</em><button type="button" :disabled="shoppingSaving" :aria-label="'改为采购'+item.name" @click="markHome(item,false)">改为采购</button></span></div></div><p class="muted">用量可直接修改；不同计量类别和模糊用量分别保留。</p><div class="shopping-foot"><button v-if="!clearConfirm&&!cancelConfirm" class="primary" :disabled="shoppingSaving||completed!==buyList.length" @click="clearConfirm=true"><Check :size="16"/> 完成并清空清单</button><button v-if="!clearConfirm&&!cancelConfirm" class="primary" @click="cancelConfirm=true">取消采购</button><template v-if="clearConfirm"><span class="muted">确认清空？已买的记录会一起移除。</span><button class="primary" @click="finishShopping">确定清空</button><button class="text-button" @click="clearConfirm=false">再想想</button></template><template v-else-if="cancelConfirm"><span class="muted">确认取消这次采购？清单会被清空。</span><button class="primary" @click="cancelShopping">确定取消</button><button class="text-button" @click="cancelConfirm=false">再想想</button></template></div></section><div v-else class="empty-panel"><ShoppingBasket :size="54" stroke-width="1"/><h2>下一餐，从选几道菜开始</h2><p>在食谱卡片上点「＋」，再生成合并采购清单。</p><div class="empty-actions"><button class="primary" @click="page='recipes'">去选菜 <ArrowRight :size="16"/></button><button class="primary" @click="goPantry"><Refrigerator :size="16"/> 去冰箱看看能做什么</button></div></div></template>
+      <template v-if="page==='shopping'"><section class="page-heading"><div><div class="eyebrow">A LITTLE PREPARATION</div><h1>采购清单<span class="title-dot">.</span></h1><p>把几道菜的材料，整理成一次从容的采购。</p></div><div class="heading-actions"><button v-if="buyList.length" class="secondary" @click="exportList"><Download :size="17"/> 导出清单</button></div></section><section v-if="shopping.length" class="shopping-panel"><div class="shopping-heading"><strong>这次要买的材料</strong><span>{{completed}} / {{buyList.length}} 已备齐</span></div><div class="progress"><span :style="{width:(buyList.length?completed/buyList.length*100:0)+'%'}"></span></div><div v-for="(item,index) in buyList" :key="index" class="shopping-row" :class="{isdone:item.checked}"><input type="checkbox" v-model="item.checked" :disabled="shoppingSaving" @change="persist" :aria-label="'已备齐'+item.name"/><div><strong>{{item.name}}</strong><button class="text-button pantry-toggle" :disabled="shoppingSaving" @click="markHome(item,true)">家里已备足</button><details><summary>{{item.sources.length}} 份用料来源</summary><p v-for="s in item.sources">{{s.recipe}}：{{s.original}}</p></details><p v-if="item.pantryNote" class="pantry-note">{{item.pantryNote}}</p></div><input class="amount-input" v-model="item.amount" :disabled="shoppingSaving" @change="amountChanged(item)" @keydown.enter="$event.target.blur()" :aria-label="item.name+'用量'"/></div><p v-if="!buyList.length" class="empty">这次的材料冰箱里都有了，不用再买。</p><div v-if="pantryList.length" class="pantry-have"><strong>冰箱里已有，不计入清单</strong><div class="chip-row"><span v-for="item in pantryList" :key="item.name" class="pantry-chip">{{item.name}}<em v-if="item.amount">{{item.amount}}</em><button type="button" :disabled="shoppingSaving" :aria-label="'改为采购'+item.name" @click="markHome(item,false)">改为采购</button></span></div></div><p class="muted">用量可直接修改；不同计量类别和模糊用量分别保留。</p><div class="shopping-foot"><button v-if="!clearConfirm&&!cancelConfirm" class="primary" :disabled="shoppingSaving||completed!==buyList.length" @click="clearConfirm=true"><Check :size="16"/> 完成并清空清单</button><button v-if="!clearConfirm&&!cancelConfirm" class="primary" @click="cancelConfirm=true">取消采购</button><template v-if="clearConfirm"><span class="muted">确认清空？已买的记录会一起移除。</span><button class="primary" @click="finishShopping">确定清空</button><button class="text-button" @click="clearConfirm=false">再想想</button></template><template v-else-if="cancelConfirm"><span class="muted">确认取消这次采购？清单会被清空。</span><button class="primary" @click="cancelShopping">确定取消</button><button class="text-button" @click="cancelConfirm=false">再想想</button></template></div></section><div v-else class="empty-panel"><ShoppingBasket :size="54" stroke-width="1"/><h2>下一餐，从选几道菜开始</h2><p>在食谱卡片上点「＋」，再生成合并采购清单。</p><div class="empty-actions"><button class="primary" data-tip="从食谱库选几道菜" @click="page='recipes'">去选菜 <ArrowRight :size="16"/></button><button class="primary" data-tip="用手边食材找菜" @click="goPantry"><Refrigerator :size="16"/> 去冰箱看看能做什么</button></div></div></template>
     </div>
+    <button v-if="journal.draft && page !== 'today'" type="button" class="live-cooking-pill" @click="openCooking()">
+      <ChefEmblem :size="18" />
+      <span>正在掌勺：{{ journal.draft.dishes?.[0]?.name || journal.draft.dishes?.[0]?.snapshot?.name || '当前一餐' }} · 回到灶台</span>
+    </button>
   </main>
   <div v-if="managing&&page==='recipes'" class="selection-bar"><span><strong>{{picked.length}}</strong> 道食谱已选</span><template v-if="!deleteConfirm"><button class="text-button" @click="exitManage">取消</button><button class="danger-button" :disabled="!picked.length||busy" @click="deleteConfirm=true">删除所选</button></template><template v-else><span>确认删除？删除后无法恢复。</span><button class="danger-button" :disabled="busy" @click="removePicked">确定删除</button><button class="text-button" @click="deleteConfirm=false">再想想</button></template></div>
   <Transition name="tab-pop"><button v-if="selected.length&&barClosed&&!managing" class="bar-tab" @click="barClosed=false" :aria-label="`展开已选菜单，${selected.length} 道`"><ShoppingBasket :size="18"/><span>{{selected.length}}</span></button></Transition>
@@ -178,8 +224,16 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
   <RecipeDetail v-if="detail" :key="detail.id" :recipe="detail" :done="done" :selected="selected.includes(detail.id)" @close="detail=null" @edit="edit" @remove="remove" @toggle="toggle" @cook="beginCooking([$event])"/>
   <TagManager v-if="tagManager" :catalog="catalog" @close="tagManager=false" @changed="load"/>
   <AccountPanel v-if="accountOpen" :username="user.username" :nickname="nickname" :avatar="avatarUrl" :level="journal.summary.level" :meals="journal.summary.meals" :initial-tab="accountTab" @close="accountOpen=false" @logout="signOut" @avatar-changed="setAvatar" @nickname-changed="setNickname" @replay-onboarding="replayOnboarding"/>
-  <OnboardingWelcome v-if="welcomeOpen" :is-new-user="newAccount&&!recipes.length" :existing-names="recipeNames"
-    @dismiss="closeWelcome" @imported="handleStarterImported"/>
+  <OnboardingWelcome v-if="welcomeOpen" :existing-names="recipeNames"
+    @close="closeWelcome" @imported="handleStarterImported"/>
+  <TonightPicker v-if="tonightOpen" :recipes="recipes" @close="tonightOpen = false"
+    @detail="detail = $event; tonightOpen = false" @cook="tonightOpen = false; beginCooking([$event])" />
+  <ConfirmDialog v-if="deleteTarget" title="删除食谱"
+    :message="`确定删除「${deleteTarget.name}」吗？删除后无法恢复。`"
+    confirm-label="删除食谱" :busy="deleteBusy"
+    @cancel="deleteTarget=null" @confirm="confirmRemove">
+    <p v-if="deleteError" class="craft-confirm-error" role="alert">{{ deleteError }}</p>
+  </ConfirmDialog>
 
 </div>
 </template>

@@ -6,6 +6,8 @@ import { MEAL_SLOTS, MEAL_LABELS, defaultMealSlot } from '../mealSlots.js'
 import { renderMonthlyPoster } from '../monthlyPoster.js'
 import { notify } from '../toast'
 import CookingRecordDetail from './CookingRecordDetail.vue'
+import KeepsakeHero from './KeepsakeHero.vue'
+import { formatStampDate } from '../keepsakeNarrative.js'
 import '../kitchen-journal.css'
 
 const props = defineProps({ journal: { type: Object, required: true }, recipes: { type: Array, default: () => [] } })
@@ -250,12 +252,18 @@ function onDetailClosed() {
 
     <p v-if="localError || journal.error" class="kj-error" role="alert">{{ localError || journal.error }}</p>
 
-    <!-- Quiet Anthropic-style Metric Strip -->
-    <section class="kj-metric-bar" aria-label="下厨统计">
-      <div><strong>{{ journal.summary.meals }}</strong><span>累计餐次</span></div>
-      <div><strong>{{ journal.summary.dishes }}</strong><span>尝试菜品</span></div>
-      <div><strong>{{ journal.summary.level.title }} · {{ journal.summary.level.stars }} 星</strong><span>当前段位</span></div>
-    </section>
+    <KeepsakeHero
+      :meals="journal.summary.meals"
+      :dishes="journal.summary.dishes"
+      :cooked-days="calendar.cookedDays"
+      :month-label="calendar.label"
+      :level-title="journal.summary.level.title"
+      :stars="journal.summary.level.stars"
+      :poster-busy="posterBusy"
+      :has-month-records="!monthLoading && calendar.totalMeals > 0"
+      @poster="makePoster"
+      @cook="journal.draft ? emit('cook') : emit('browse')"
+    />
 
     <div class="kj-seg-tabs" role="tablist">
       <button :aria-pressed="mode === 'calendar'" @click="mode = 'calendar'">
@@ -338,7 +346,10 @@ function onDetailClosed() {
             <div class="kj-meal-body">
               <div class="kj-spread">
                 <h4>{{ record.title || effectiveDishes(record).map(d => d.snapshot.name).join('、') }}</h4>
-                <span class="kj-muted">#{{ String(record.number).padStart(3, '0') }}</span>
+                <div class="keepsake-record-meta">
+                  <time v-if="formatStampDate(record.cooked_on)" class="keepsake-date" :datetime="record.cooked_on">{{ formatStampDate(record.cooked_on) }}</time>
+                  <span class="kj-muted">#{{ String(record.number).padStart(3, '0') }}</span>
+                </div>
               </div>
               <div class="kj-dish-tags">
                 <span v-for="dish in record.dishes" :key="dish.id" :class="['kj-dish-chip', 'is-' + dish.outcome]">
@@ -432,7 +443,8 @@ function onDetailClosed() {
       </div>
 
       <div v-else class="kj-card kj-day-empty">
-        <BookMarked :size="24" stroke-width="1.5" />
+        <img v-if="!journal.summary.repertoire.length" class="craft-illustration craft-illustration-sm" src="/illustrations/empty-journal.jpg" alt="" />
+        <BookMarked v-else :size="24" stroke-width="1.5" />
         <p class="kj-muted">{{ journal.summary.repertoire.length ? '该分类下暂无菜品' : '还没有做过的菜，去首页或闯关做第一顿吧' }}</p>
         <button class="kj-primary" @click="emit('browse')">去选一道菜</button>
       </div>

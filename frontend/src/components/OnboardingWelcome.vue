@@ -3,6 +3,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Check, Clock3, Sparkles, X } from 'lucide-vue-next'
 import { api } from '../recipeEditing'
 import { INTEREST_GROUPS, filterStartersByInterest } from '../onboarding'
+import CraftLoader from './CraftLoader.vue'
+import CraftIllustration from './CraftIllustration.vue'
 
 const props = defineProps({
   existingNames: { type: Array, default: () => [] },
@@ -84,6 +86,7 @@ onBeforeUnmount(() => {
           <h2 id="onboarding-title">挑几道合胃口的菜，开启你的小厨房</h2>
           <p class="onboarding-sub">新账号默认干干净净，不会强塞演示数据。按兴趣选几道放进食谱库，也可以直接空白开始，之后每到一个新窗口都会有简短讲解。</p>
         </div>
+        <CraftIllustration src="/illustrations/empty-kitchen.jpg" size="xs" steam />
         <button type="button" class="onboarding-close" :disabled="saving" aria-label="关闭新手引导" @click="emit('close')">
           <X :size="18" />
         </button>
@@ -104,7 +107,7 @@ onBeforeUnmount(() => {
 
       <p v-if="error" class="alert" role="alert">{{ error }}</p>
 
-      <div v-if="loading" class="onboarding-loading">正在准备新手推荐菜谱…</div>
+      <CraftLoader v-if="loading" compact label="正在准备新手推荐菜谱…" />
       <div v-else class="onboarding-grid">
         <button
           v-for="item in visibleItems"

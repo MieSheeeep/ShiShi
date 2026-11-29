@@ -2,6 +2,8 @@
 import { ref, computed, onMounted } from 'vue'
 import { Leaf, ArrowRight } from 'lucide-vue-next'
 import { api, setToken } from '../recipeEditing'
+import ChefEmblem from './ChefEmblem.vue'
+import CraftIllustration from './CraftIllustration.vue'
 const emit=defineEmits(['authenticated'])
 const mode=ref('login'), username=ref(''), password=ref(''), confirm=ref(''), inviteCode=ref(''), busy=ref(false), error=ref('')
 const policy=ref({allow_register:true,invite_required:false})
@@ -28,7 +30,8 @@ async function submit(){
 <template>
 <div class="auth-screen">
   <section class="auth-card">
-    <div class="auth-brand"><span class="auth-symbol"><Leaf :size="24"/></span><div>掌勺计划<small>CHEF PLAN</small></div></div>
+    <div class="auth-brand"><span class="auth-symbol"><ChefEmblem :size="24" /></span><div>掌勺计划<small>CHEF PLAN</small></div></div>
+    <CraftIllustration src="/illustrations/empty-kitchen.jpg" size="sm" steam />
     <div class="eyebrow">YOUR PRIVATE KITCHEN</div>
     <h1>{{register?'开一间自己的小厨房':'欢迎回到小厨房'}}</h1>
     <p class="muted">{{register?'注册后即可收藏食谱、整理食材和合并采购清单。':'登录后继续整理你的食谱、标签和采购清单。'}}</p>
@@ -38,7 +41,7 @@ async function submit(){
       <label v-if="register">确认密码<input v-model="confirm" type="password" required minlength="6" maxlength="128" autocomplete="new-password" placeholder="再输入一次密码"/></label>
       <label v-if="register&&policy.invite_required">邀请码<input v-model="inviteCode" required maxlength="128" autocomplete="off" placeholder="请输入管理员提供的邀请码"/></label>
       <p v-if="error" class="alert" role="alert">{{error}}</p>
-      <button class="primary wide" :disabled="busy">{{busy?'请稍候…':(register?'注册并进入':'登录')}} <ArrowRight :size="16"/></button>
+      <button type="submit" class="primary wide" :disabled="busy">{{busy?'请稍候…':(register?'注册并进入':'登录')}} <ArrowRight :size="16"/></button>
     </form>
     <p v-if="policy.allow_register" class="auth-switch">{{register?'已经有账号了？':'还没有账号？'}}<button type="button" class="text-button" @click="toggle">{{register?'直接登录':'注册新账号'}}</button></p>
     <p class="auth-note"><Leaf :size="14"/> 每个账号的食谱、标签和清单相互独立，数据保存在本机。</p>

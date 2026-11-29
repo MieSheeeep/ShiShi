@@ -20,7 +20,7 @@ const abandonConfirm = ref(false)
 const viewMode = ref('card')
 const activeDishIdx = ref(0)
 const activeStepIdx = ref(0)
-const showIngredients = ref(false)
+const preparedIngredients = ref(new Map())
 const detail = ref(null)
 const localError = ref('')
 const blindBox = ref(null)
@@ -72,6 +72,34 @@ const activeBlindStage = computed(() => {
 })
 const activeDish = computed(() => draft.value?.dishes?.[activeDishIdx.value] || draft.value?.dishes?.[0] || null)
 const activeSteps = computed(() => activeDish.value?.snapshot?.steps || [])
+const activeIngredients = computed(() => activeDish.value?.snapshot?.ingredients || [])
+const activePrepared = computed(() => preparedIngredients.value.get(activeDish.value?.id))
+const preparedCount = computed(() => activeIngredients.value.filter(ingredient => activePrepared.value?.has(ingredient.id)).length)
+const cookingProgress = computed(() => {
+  let total = 0
+  let completed = 0
+  for (const dish of draft.value?.dishes || []) {
+    const steps = dish.snapshot?.steps || []
+    const completedIds = new Set(dish.completed_steps)
+    total += steps.length
+    completed += steps.filter(step => completedIds.has(step.id)).length
+  }
+  return { completed, percent: total ? Math.floor(completed * 100 / total) : 0 }
+})
+const cookingPhase = computed(() => {
+  if (finishing.value) return 2
+  if (cookingProgress.value.completed || activeStepIdx.value || preparedCount.value === activeIngredients.value.length) return 1
+  return 0
+})
+const cookingPhases = ['① 备料核对', '② 沉浸掌勺', '③ 出锅封存']
+const quickNotes = [
+  '火候刚好，出锅很香',
+  '偏咸，下次少放一点盐',
+  '偏淡，下次可以多加生抽',
+  '汤汁浓郁很下饭',
+  '提前备好料顺手很多',
+  '家里人都说好吃'
+]
 const currentStep = computed(() => activeSteps.value[activeStepIdx.value] || null)
 const activeQuestStage = computed(() => stageForDish(questView.value, activeDish.value))
 const activeGoals = computed(() => starGoalsForDish(activeDish.value))
@@ -137,7 +165,8 @@ watch(() => [props.journal.accountId, draft.value?.id], async () => {
   priorNotes.value = {}
   activeDishIdx.value = 0
   activeStepIdx.value = 0
-  showIngredients.value = false
+  preparedIngredients.value.clear()
+  finishing.value = false
   blindIndex.value = 0
   briefing.value = null
   if (!session) return
@@ -177,6 +206,23 @@ const attempt = async action => {
 }
 function patch(value) { return attempt(() => props.journal.patch(value)) }
 function dishPatch(dish, value) { return patch({ dishes: [{ id: dish.id, ...value }] }) }
+function toggleIngredient(dish, ingredientId, checked) {
+  if (!preparedIngredients.value.has(dish.id)) preparedIngredients.value.set(dish.id, new Set())
+  const prepared = preparedIngredients.value.get(dish.id)
+  if (checked) prepared.add(ingredientId)
+  else prepared.delete(ingredientId)
+}
+
+function appendQuickNote(dish, phrase) {
+  const note = draft.value?.dishes.find(item => item.id === dish.id)?.note || ''
+  if (note.includes(phrase)) return
+  const updated = note && !note.endsWith('\n') ? note + '\n' + phrase : note + phrase
+  if (updated.length > 1000) {
+    announce('心得最多 1000 字，请精简后再添加')
+    return
+  }
+  return dishPatch(dish, { note: updated })
+}
 async function toggleStep(dish, id) {
   const wasDone = dish.completed_steps.includes(id)
   const steps = new Set(dish.completed_steps)
@@ -551,6 +597,17 @@ const stageGoals = dish => starGoalsForDish(dish)
 
     <!-- Active Cooking Flow: Card Stepper or List View + Process Photos + Finish -->
     <fieldset v-else class="kj-finalizing-fields kj-cook-flow" :disabled="journal.finalizing" :aria-busy="journal.finalizing">
+      <section class="craft-cook-rhythm" aria-label="做饭节奏">
+        <ol class="craft-cook-phases">
+          <li v-for="(phase, index) in cookingPhases" :key="phase" :aria-current="index === cookingPhase ? 'step' : undefined">
+            {{ phase }}
+          </li>
+        </ol>
+        <div class="craft-cook-progress">
+          <progress :value="cookingProgress.percent" max="100" aria-label="整餐步骤完成进度"></progress>
+          <span>步骤 {{ cookingProgress.percent }}%</span>
+        </div>
+      </section>
       <header class="kj-cook-topbar">
         <div class="kj-cook-title">
           <strong>{{ activeDish?.snapshot?.name || '正在做菜' }}</strong>
@@ -588,6 +645,26 @@ const stageGoals = dish => starGoalsForDish(dish)
         </button>
       </div>
 
+      <details v-if="!finishing && activeIngredients.length" :key="activeDish.id" class="kj-card craft-cook-prep" open>
+        <summary>
+          <strong><UtensilsCrossed :size="16" /> 备料核对</strong>
+          <span>已备好 {{ preparedCount }} / {{ activeIngredients.length }} 项</span>
+          <ChevronDown class="craft-cook-prep-chevron" :size="16" aria-hidden="true" />
+        </summary>
+        <p v-if="preparedCount === activeIngredients.length" class="craft-cook-ready" role="status">材料齐备，可以开火</p>
+        <ul>
+          <li v-for="ingredient in activeIngredients" :key="ingredient.id">
+            <label>
+              <input type="checkbox" :checked="activePrepared?.has(ingredient.id)" @change="toggleIngredient(activeDish, ingredient.id, $event.target.checked)" />
+              <span>
+                <span>{{ ingredient.name }}</span>
+                <small>{{ ingredient.amount || '适量' }}</small>
+              </span>
+            </label>
+          </li>
+        </ul>
+      </details>
+
       <section v-if="!finishing && activeQuestStage" class="kj-quest-banner" aria-label="本关目标">
         <div class="kj-spread">
           <span class="kj-tag">{{ activeQuestStage.emoji }} {{ activeQuestStage.chapter_title }} · {{ activeQuestStage.name }}</span>
@@ -616,17 +693,6 @@ const stageGoals = dish => starGoalsForDish(dish)
           <span v-if="activeSteps.length" class="kj-step-counter">第 <b>{{ activeStepIdx + 1 }}</b> / {{ activeSteps.length }} 步</span>
           <span v-else class="kj-step-counter">自由发挥模式</span>
           <span v-if="currentStep && activeDish.completed_steps.includes(currentStep.id)" class="kj-step-done"><Check :size="13" /> 本步完成</span>
-          <button v-if="activeDish.snapshot.ingredients?.length" type="button" class="kj-soft-btn" @click="showIngredients = !showIngredients">
-            <UtensilsCrossed :size="14" /> {{ showIngredients ? '收起备料' : `备料 (${activeDish.snapshot.ingredients.length})` }}
-          </button>
-        </div>
-
-        <div v-if="showIngredients && activeDish.snapshot.ingredients?.length" class="kj-card kj-ing-drawer">
-          <ul class="kj-ingredients">
-            <li v-for="ing in activeDish.snapshot.ingredients" :key="ing.id">
-              <span>{{ ing.name }}</span><strong>{{ ing.amount || '适量' }}</strong>
-            </li>
-          </ul>
         </div>
 
         <div v-if="activeSteps.length" class="kj-progress-dots" aria-hidden="true">
@@ -692,7 +758,7 @@ const stageGoals = dish => starGoalsForDish(dish)
               <small>上次提醒 ({{ priorNotes[dish.id].record.cooked_on }})</small>
               <p>{{ priorNotes[dish.id].dish.note || '上次未写心得' }}</p>
             </aside>
-            <details v-if="dish.snapshot.ingredients?.length" open class="kj-block-details">
+            <details v-if="dish.id !== activeDish?.id && dish.snapshot.ingredients?.length" open class="kj-block-details">
               <summary>备料 ({{ dish.snapshot.ingredients.length }})</summary>
               <ul class="kj-ingredients">
                 <li v-for="ing in dish.snapshot.ingredients" :key="ing.id"><span>{{ ing.name }}</span><strong>{{ ing.amount || '适量' }}</strong></li>
@@ -776,6 +842,15 @@ const stageGoals = dish => starGoalsForDish(dish)
             </div>
           </fieldset>
 
+          <div class="craft-cook-notes" role="group" :aria-label="`${dish.snapshot.name}的快捷心得`">
+            <button
+              v-for="phrase in quickNotes"
+              :key="phrase"
+              type="button"
+              :aria-pressed="!!dish.note?.includes(phrase)"
+              @click="appendQuickNote(dish, phrase)"
+            >{{ phrase }}</button>
+          </div>
           <label>留给下次的自己（可选）
             <textarea maxlength="1000" :value="dish.note" placeholder="火候、咸淡或一点小发现…" @input="dishPatch(dish, { note: $event.target.value })" />
           </label>
@@ -783,13 +858,20 @@ const stageGoals = dish => starGoalsForDish(dish)
         </article>
 
         <article class="kj-card kj-finish-foot">
+          <header class="craft-cook-seal">
+            <img class="craft-illustration craft-illustration-sm" src="/illustrations/cooking-ritual.jpg" alt="" />
+            <div>
+              <h2>出锅封存</h2>
+              <p>趁热留下一句心得或一张成品照，为这一餐盖上掌勺印章</p>
+            </div>
+          </header>
           <label>关于这一餐（可选）
             <textarea :value="draft.note" maxlength="1000" placeholder="今天和谁一起吃、心情如何…" @input="patch({ note: $event.target.value })" />
           </label>
           <div class="kj-actions">
             <button type="button" @click="finishing = false">回步骤</button>
             <button type="button" class="kj-primary" :disabled="journal.saving || !!journal.uploading || draft.dishes.some(d => d.outcome === 'pending') || !effectiveDishes(draft).length" @click="complete">
-              <Check :size="17" /> {{ journal.uploading ? '照片上传中…' : journal.saving ? '保存中…' : '完成并留下这一餐' }}
+              <Check :size="17" /> {{ journal.uploading ? '照片上传中…' : journal.saving ? '保存中…' : '盖章封存这一餐' }}
             </button>
           </div>
         </article>

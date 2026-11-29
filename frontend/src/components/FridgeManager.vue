@@ -4,6 +4,7 @@ import { Plus, Search, Refrigerator, Pencil, Check, Trash2, RotateCcw, X, Slider
 import { api } from '../recipeEditing'
 import { UNITS, isCondiment } from '../pantry'
 import { inventorySettings } from '../fridgeState'
+import CraftIllustration from './CraftIllustration.vue'
 
 const props = defineProps({
   selected: { type: Array, default: () => [] },
@@ -406,7 +407,13 @@ onBeforeUnmount(() => { clearTimeout(matchTimer); document.removeEventListener('
             <div v-if="deleting === item.id" class="fridge-confirm"><span>删除？</span><button :disabled="busy" @click="perform('/fridge/items/' + item.id, 'DELETE')">确定</button><button :disabled="busy" @click="deleting = ''">取消</button></div>
           </article>
         </div>
-        <div v-if="!rows.length" class="kj-empty-quiet"><p>还没有记录常备食材，点右上角「添加」即可。</p></div>
+        <div v-if="!active.length && status === 'active'" class="kj-empty-quiet craft-fridge-empty">
+          <CraftIllustration src="/illustrations/empty-fridge.jpg" size="md" />
+          <p>冰箱里还空着，点右上角「添加」，记下你手边的第一样食材吧。</p>
+        </div>
+        <div v-else-if="!rows.length" class="kj-empty-quiet">
+          <p>{{ status === 'used' && !used ? '还没有用完的食材记录。' : '没有符合筛选条件的食材。' }}</p>
+        </div>
         <div v-if="stockPages > 1" class="fridge-pagination"><button class="secondary" :disabled="stockPage === 1" @click="stockPage--">上一页</button><span>{{ stockPage }} / {{ stockPages }}</span><button class="secondary" :disabled="stockPage === stockPages" @click="stockPage++">下一页</button></div>
       </template>
     </template>
