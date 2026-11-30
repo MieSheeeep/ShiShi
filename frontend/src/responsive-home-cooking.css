@@ -351,3 +351,58 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Anti-stacking editorial Home header + side-by-side search & daily strip */
+.home-utility-bar {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.home-utility-bar .library-tools,
+.home-utility-bar .daily-feature,
+.home-utility-bar .daily-strip {
+  margin: 0;
+}
+
+@media (min-width: 1024px) {
+  .kitchen-command-hero {
+    padding: 2px 0 18px;
+    margin-bottom: 16px;
+    border: 0;
+    border-bottom: 1px solid rgba(46, 89, 69, 0.12);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .kitchen-command-hero h1 {
+    font-size: 28px;
+    letter-spacing: 0.5px;
+  }
+
+  .home-utility-bar {
+    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+    gap: 14px;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  .home-utility-bar .search {
+    height: 44px;
+    margin: 0;
+  }
+
+  .home-utility-bar .daily-strip,
+  .home-utility-bar .daily-feature {
+    min-height: 44px;
+    padding: 6px 14px;
+    border-radius: 10px;
+  }
+
+  .filter-toolbar {
+    margin: 0 0 18px;
+    padding: 0;
+  }
+}
