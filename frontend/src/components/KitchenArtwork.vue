@@ -22,6 +22,53 @@ defineProps({
         <path d="M58 63h43M69 29c1-5 5-8 10-8" stroke="#86532e" stroke-linecap="round"/>
       </g>
     </g>
+    <g v-else-if="scene === 'fridge'" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">
+      <ellipse cx="81" cy="101" rx="48" ry="5" fill="#b48048" opacity=".21"/>
+      <g stroke="#203e35">
+        <path d="M48 93v6h8l2-6m45 0 2 6h8v-6" fill="#d2a167"/>
+        <path d="M43 23q0-12 13-13l50 1q14 0 14 13v63q0 9-10 9H52q-9 0-9-9Z" fill="#315746"/>
+        <path d="M49 26q0-8 8-8h46q8 0 8 8v31H49Z" fill="#765339"/>
+        <path d="M49 64h62v22q0 5-6 5H56q-7 0-7-6Z" fill="#658270"/>
+        <path d="M55 71v12m44-13v9" stroke="#d2a167" stroke-width="3"/>
+      </g>
+      <path class="fridge-glow" d="M51 26q0-6 7-6h44q7 0 7 6v29H51Z" fill="#f6d59a"/>
+      <g class="fridge-produce">
+        <path d="M76 52c-7-4-8-12-4-16 4 0 7 3 8 6-2-7 2-12 8-13 3 4 2 10-2 14 4-4 8-5 12-3-1 6-6 11-14 12Z" fill="#799358" stroke="#315746"/>
+        <path d="m80 52 6-16" stroke="#315746"/>
+        <path d="M64 40c7-3 13 1 13 6 0 6-6 9-12 8-8-1-10-10-1-14Z" fill="#ac4e37" stroke="#773c2d"/>
+        <path d="m62 42 5-2 4 2m-4-2-1-3" stroke="#315746"/>
+      </g>
+      <path d="M50 55h60" stroke="#d2a167"/>
+      <g class="fridge-door" stroke="#203e35">
+        <path d="M47 25q0-11 11-11l45 1q11 0 11 11v33H47Z" fill="#53765f"/>
+        <path d="M53 29q0-8 7-8h31" stroke="#8ca484"/>
+        <path d="M102 33v13q0 4-3 5" stroke="#d2a167" stroke-width="4"/>
+        <path d="M46 24v6m0 19v6" stroke="#d2a167" stroke-width="2.4"/>
+      </g>
+    </g>
+    <g v-else-if="scene === 'journal'" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
+      <ellipse cx="78" cy="96" rx="64" ry="6" fill="#b48048" opacity=".21"/>
+      <path d="M15 37q32-9 61 3 23-12 51-5l4 52q-29-4-54 8-30-10-61-4Z" fill="#c7a87d" stroke="#79553c"/>
+      <path d="M21 44v40m4-43v43m91-43 3 44m3-45 3 43" stroke="#aa895e"/>
+      <path d="M22 31q29-7 54 7 24-13 45-8l4 51q-23-4-48 9-25-11-54-6Z" fill="#e9d3ad" stroke="#916b49"/>
+      <path d="M22 31q29-7 54 7l1 48q-28-11-54-7Z" fill="#faf0da" stroke="#916b49"/>
+      <path d="M31 41q15-3 28 3m-28 7q18-2 35 5m-35 4q15-2 28 3m-28 6q19-1 35 4" stroke="#be9c73"/>
+      <g class="journal-page">
+        <path d="M76 38q22-15 45-9l4 49q-24-5-48 8Z" fill="#fff3dc" stroke="#916b49"/>
+        <path d="M85 45q13-8 27-7m-26 15q12-6 20-6m-20 14q13-7 26-7" stroke="#be9c73"/>
+        <path d="M87 71q9-5 16-5" stroke="#658270"/>
+      </g>
+      <g class="journal-pen" stroke="#79553c">
+        <path d="m128 78 1-8 15-37q2-4 5-2t1 5l-15 36Z" fill="#d2a167"/>
+        <path d="m130 68 6 3-8 7Z" fill="#315746"/>
+        <path d="m142 39 5 2m-3 1-4 11" stroke="#f7dda6"/>
+      </g>
+      <g class="journal-seal">
+        <circle cx="108" cy="83" r="12" fill="#d2a167" opacity=".32"/>
+        <path d="M99 83q-1-5 4-7 3-4 8-2 6 0 7 6 3 5-2 9-2 5-8 3-7 1-9-5Z" fill="#ac4e37" stroke="#773c2d"/>
+        <path d="m104 83 3 3 5-6" stroke="#f0b782"/>
+      </g>
+    </g>
     <g v-else>
       <ellipse cx="81" cy="99" rx="64" ry="5" fill="#b48048" opacity=".21"/>
       <g v-if="scene === 'kitchen'" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">

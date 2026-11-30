@@ -7,6 +7,7 @@ import { renderMonthlyPoster } from '../monthlyPoster.js'
 import { notify } from '../toast'
 import CookingRecordDetail from './CookingRecordDetail.vue'
 import KeepsakeHero from './KeepsakeHero.vue'
+import KitchenArtwork from './KitchenArtwork.vue'
 import { formatStampDate } from '../keepsakeNarrative.js'
 
 const props = defineProps({ journal: { type: Object, required: true }, recipes: { type: Array, default: () => [] } })
@@ -442,7 +443,7 @@ function onDetailClosed() {
       </div>
 
       <div v-else class="kj-card kj-day-empty">
-        <img v-if="!journal.summary.repertoire.length" class="craft-illustration craft-illustration-sm" src="/illustrations/empty-journal.jpg" alt="" />
+        <KitchenArtwork v-if="!journal.summary.repertoire.length" class="repertoire-empty-art" scene="journal" state="invite" />
         <BookMarked v-else :size="24" stroke-width="1.5" />
         <p class="kj-muted">{{ journal.summary.repertoire.length ? '该分类下暂无菜品' : '还没有做过的菜，去首页或闯关做第一顿吧' }}</p>
         <button class="kj-primary" @click="emit('browse')">去选一道菜</button>

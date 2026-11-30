@@ -4,7 +4,7 @@ import { Plus, Search, Refrigerator, Pencil, Check, Trash2, RotateCcw, X, Slider
 import { api } from '../recipeEditing'
 import { UNITS, isCondiment } from '../pantry'
 import { inventorySettings } from '../fridgeState'
-import CraftIllustration from './CraftIllustration.vue'
+import KitchenArtwork from './KitchenArtwork.vue'
 
 const props = defineProps({
   selected: { type: Array, default: () => [] },
@@ -408,7 +408,7 @@ onBeforeUnmount(() => { clearTimeout(matchTimer); document.removeEventListener('
           </article>
         </div>
         <div v-if="!active.length && status === 'active'" class="kj-empty-quiet craft-fridge-empty">
-          <CraftIllustration src="/illustrations/empty-fridge.jpg" size="md" />
+          <KitchenArtwork class="fridge-empty-art" scene="fridge" state="invite" />
           <p>冰箱里还空着，点右上角「添加」，记下你手边的第一样食材吧。</p>
         </div>
         <div v-else-if="!rows.length" class="kj-empty-quiet">

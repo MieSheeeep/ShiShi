@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { buildKeepsakePreface } from '../keepsakeNarrative.js'
-import CraftIllustration from './CraftIllustration.vue'
+import KitchenArtwork from './KitchenArtwork.vue'
 
 const props = defineProps({
   meals: { type: Number, default: 0 },
@@ -39,10 +39,6 @@ const preface = computed(() => buildKeepsakePreface(props))
         去厨房做第一顿饭
       </button>
     </div>
-    <CraftIllustration
-      :src="meals > 0 ? '/illustrations/cooking-ritual.jpg' : '/illustrations/empty-journal.jpg'"
-      size="md"
-      :steam="meals > 0"
-    />
+    <KitchenArtwork class="keepsake-art" :scene="meals > 0 ? 'pot' : 'journal'" :state="meals > 0 ? 'warming' : 'invite'" />
   </section>
 </template>

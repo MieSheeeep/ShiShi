@@ -35,3 +35,53 @@
   }
 }
 
+.kitchen-artwork.fridge-empty-art { width: 10rem; margin: 0 auto 10px; }
+.kitchen-artwork.keepsake-art { width: 11rem; }
+.kitchen-artwork.repertoire-empty-art { width: 8.5rem; }
+.kitchen-artwork.login-kitchen-art { width: 9rem; margin-inline: auto; }
+
+.scene-fridge .fridge-glow { opacity: .55; }
+.kitchen-artwork.scene-fridge .fridge-door,
+.kitchen-artwork.scene-journal .journal-page { transform-origin: left center; }
+.kitchen-artwork.scene-journal .journal-pen { transform-origin: right top; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene-fridge.heat-invite .fridge-door { animation: fridge-open 7s ease-in-out infinite; }
+  .scene-fridge.heat-invite .fridge-glow { animation: fridge-light 7s ease-in-out infinite; }
+  .scene-fridge.heat-invite .fridge-produce { animation: fridge-sway 7s ease-in-out infinite; }
+  .scene-journal.heat-invite .journal-page { animation: journal-turn 6.5s ease-in-out infinite; }
+  .scene-journal.heat-invite .journal-pen { animation: journal-tap 6.5s ease-in-out infinite; }
+  .scene-journal.heat-invite .journal-seal { animation: journal-glimmer 6.5s ease-in-out infinite; }
+}
+
+@keyframes fridge-open {
+  0%, 12%, 78%, 100% { transform: scaleX(1); }
+  40%, 54% { transform: scaleX(.28) skewY(5deg); }
+}
+
+@keyframes fridge-light {
+  0%, 12%, 78%, 100% { opacity: .55; }
+  40%, 54% { opacity: 1; }
+}
+
+@keyframes fridge-sway {
+  0%, 25%, 68%, 100% { transform: none; }
+  42% { transform: rotate(-4deg); }
+  53% { transform: rotate(3deg); }
+}
+
+@keyframes journal-turn {
+  0%, 18%, 58%, 100% { transform: none; }
+  38% { transform: scaleX(.84) skewY(-4deg); }
+}
+
+@keyframes journal-tap {
+  0%, 59%, 76%, 100% { transform: none; }
+  67% { transform: translateY(2px) rotate(-3deg); }
+}
+
+@keyframes journal-glimmer {
+  0%, 64%, 96%, 100% { opacity: 1; }
+  79% { opacity: .85; transform: scale(1.05); }
+}
+

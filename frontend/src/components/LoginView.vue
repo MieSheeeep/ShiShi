@@ -3,7 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { Leaf, ArrowRight } from 'lucide-vue-next'
 import { api, setToken } from '../recipeEditing'
 import ChefEmblem from './ChefEmblem.vue'
-import CraftIllustration from './CraftIllustration.vue'
+import KitchenArtwork from './KitchenArtwork.vue'
 const emit=defineEmits(['authenticated'])
 const mode=ref('login'), username=ref(''), password=ref(''), confirm=ref(''), inviteCode=ref(''), busy=ref(false), error=ref('')
 const policy=ref({allow_register:true,invite_required:false})
@@ -31,7 +31,7 @@ async function submit(){
 <div class="auth-screen">
   <section class="auth-card">
     <div class="auth-brand"><span class="auth-symbol"><ChefEmblem :size="24" /></span><div>掌勺计划<small>CHEF PLAN</small></div></div>
-    <CraftIllustration src="/illustrations/empty-kitchen.jpg" size="sm" steam />
+    <KitchenArtwork class="login-kitchen-art" scene="kitchen" state="invite" />
     <div class="eyebrow">YOUR PRIVATE KITCHEN</div>
     <h1>{{register?'开一间自己的小厨房':'欢迎回到小厨房'}}</h1>
     <p class="muted">{{register?'注册后即可收藏食谱、整理食材和合并采购清单。':'登录后继续整理你的食谱、标签和采购清单。'}}</p>
