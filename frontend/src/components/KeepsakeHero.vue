@@ -21,9 +21,11 @@ const preface = computed(() => buildKeepsakePreface(props))
 <template>
   <section class="keepsake-hero" data-tour="keepsake-hero">
     <div class="keepsake-preface">
-      <p class="keepsake-eyebrow">{{ preface.eyebrow }}</p>
-      <h2>{{ preface.headline }}</h2>
-      <p class="keepsake-body">{{ preface.body }}</p>
+      <div class="keepsake-copy">
+        <p class="keepsake-eyebrow">{{ preface.eyebrow }}</p>
+        <h2>{{ preface.headline }}</h2>
+        <p class="keepsake-body">{{ preface.body }}</p>
+      </div>
       <div class="keepsake-meta">
         <span class="keepsake-seal">{{ levelTitle || preface.sealText }} · {{ stars }} 星</span>
         <p class="keepsake-stats">

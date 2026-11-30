@@ -164,3 +164,58 @@
     max-width: 1080px;
   }
 }
+
+/* Desktop >= 1024px: compact one-screen Home command hero & aligned equal-height recipe cards */
+@media (min-width: 1024px) {
+  .kitchen-command-hero {
+    padding: 16px 22px;
+    gap: 16px;
+    margin-bottom: 14px;
+    grid-template-columns: minmax(0, 1fr) 112px;
+    align-items: center;
+  }
+
+  .kitchen-command-hero h1 {
+    font-size: 22px;
+    margin-bottom: 4px;
+  }
+
+  .kitchen-command-art {
+    width: 112px;
+    min-height: 82px;
+    padding: 8px;
+  }
+
+  .daily-feature,
+  .daily-strip {
+    margin-bottom: 14px;
+    padding: 10px 16px;
+  }
+
+  .library-tools,
+  .filter-toolbar {
+    margin: 0 0 12px;
+    align-items: center;
+  }
+
+  .recipe-grid {
+    align-items: stretch;
+  }
+
+  .recipe-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .recipe-card .card-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+  }
+
+  .recipe-card .card-bottom {
+    margin-top: auto;
+    padding-top: 10px;
+  }
+}

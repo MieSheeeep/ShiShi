@@ -285,7 +285,6 @@ function onDetailClosed() {
           </div>
           <div class="kj-cal-meta">
             <span>开火 <b>{{ calendar.cookedDays }}</b> 天</span>
-            <button type="button" class="kj-link" :disabled="posterBusy" @click="makePoster">{{ posterBusy ? '生成中…' : '生成本月海报' }}</button>
             <button v-if="activeMonth !== currentYM" type="button" class="kj-link" @click="goThisMonth">本月</button>
           </div>
         </div>
@@ -327,7 +326,7 @@ function onDetailClosed() {
         </div>
       </article>
 
-      <aside class="kj-day-panel">
+      <aside class="kj-card kj-day-panel">
         <div class="kj-day-head">
           <h3>{{ formatDayHeading(selectedDate) }}</h3>
           <span class="kj-muted" v-if="selectedRecords.length">{{ selectedRecords.length }} 餐</span>

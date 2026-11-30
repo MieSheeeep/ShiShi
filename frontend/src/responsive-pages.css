@@ -196,6 +196,106 @@
 }
 
 @media (min-width: 1024px) {
+  .kj-footprints .keepsake-hero {
+    padding: 14px 20px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 16px;
+  }
+
+  .kj-footprints .keepsake-preface {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .kj-footprints .keepsake-hero h2 {
+    font-size: 20px;
+  }
+
+  .kj-footprints .keepsake-eyebrow {
+    display: none;
+  }
+
+  .kj-footprints .keepsake-hero .keepsake-body {
+    margin: 4px 0 0;
+    font-size: 13px;
+  }
+
+  .kj-footprints :is(.keepsake-copy h2, .keepsake-body) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .kj-footprints :is(.keepsake-meta, .keepsake-meta .keepsake-stats) {
+    flex-wrap: nowrap;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .kj-footprints .keepsake-seal,
+  .kj-footprints .keepsake-stats span {
+    padding: 4px 8px;
+  }
+
+  .kj-footprints .keepsake-hero .keepsake-action {
+    margin-top: 0;
+    white-space: nowrap;
+  }
+
+  .kj-footprints .keepsake-hero > .keepsake-art {
+    width: auto;
+    height: 72px;
+  }
+
+  .kj-footprints .kj-calendar-layout {
+    display: grid;
+    grid-template-columns: minmax(420px, 1.15fr) minmax(320px, 0.85fr);
+    gap: 20px;
+    align-items: stretch;
+  }
+
+  .kj-footprints :is(.kj-calendar-card, .kj-day-panel) {
+    min-width: 0;
+    padding: 20px;
+  }
+
+  .kj-footprints .kj-cal-head {
+    margin-bottom: 8px;
+  }
+
+  .kj-footprints .kj-cal-cell {
+    aspect-ratio: auto;
+    height: 64px;
+  }
+
+  .kj-footprints .kj-cal-quick {
+    display: none;
+  }
+
+  .kj-footprints .kj-day-panel {
+    contain: size;
+    max-height: 540px;
+    align-content: start;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  .kj-footprints .kj-day-head {
+    align-items: center;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  .kj-footprints .kj-day-head h3 {
+    font-size: 18px;
+  }
+
+  .kj-footprints .kj-meal-cover {
+    max-height: 180px;
+  }
+
   .shopping-panel {
     width: 100%;
     max-width: 860px;
@@ -214,6 +314,36 @@
 
   .modal:is(.account-panel, .account-modal) > :is(.account-head, .account-tabs, .account-block:only-of-type) {
     grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .layout .content:has(.kj-footprints) {
+    padding-inline: 20px;
+  }
+
+  .kj-footprints .keepsake-preface {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+  }
+
+  .kj-footprints .keepsake-copy {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .kj-footprints .keepsake-copy h2 {
+    flex: 0 1 auto;
+  }
+
+  .kj-footprints .keepsake-body {
+    flex: 1 1 6em;
+  }
+
+  .kj-footprints .keepsake-hero .keepsake-action {
+    min-height: 36px;
   }
 }
 
