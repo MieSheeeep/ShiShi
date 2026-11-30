@@ -117,7 +117,7 @@ const nav=computed(()=>[
   ['today','厨房闯关',Flame,'闯关'],
   ['records','下厨记录',NotebookPen,'记录'],
 ])
-const pageLabel=computed(()=>({'meal-plan':'每周饮食计划',menu:'本次菜单',shopping:'采购清单'})[page.value]||nav.find(n=>n[0]===page.value)?.[1])
+const pageLabel=computed(()=>({'meal-plan':'每周饮食计划',menu:'本次菜单',shopping:'采购清单'})[page.value]||nav.value.find(n=>n[0]===page.value)?.[1])
 const selectionPage = computed(() => page.value === 'recipes' || page.value === 'pantry')
 const hasSelection = computed(() => selectionPage.value && selected.value.length > 0 && !managing.value)
 const showCookingPill = computed(() => journal.draft && page.value !== 'today' && page.value !== 'recipes')

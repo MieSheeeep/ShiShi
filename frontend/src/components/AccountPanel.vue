@@ -229,6 +229,18 @@ async function deleteAccount() {
           <div v-if="nicknameError" class="settings-error" role="alert">{{ nicknameError }}</div>
         </section>
 
+        <section class="settings-row settings-row-inline">
+          <div>
+            <h4>侧栏显示「饮食计划」</h4>
+            <p>在左侧导航栏显示每周饮食计划入口，方便安排本周三餐。</p>
+          </div>
+          <div class="settings-actions">
+            <button type="button" role="switch" :aria-checked="props.showMealPlan" :class="{ 'settings-primary': props.showMealPlan }" @click="emit('toggle-meal-plan', !props.showMealPlan)">
+              {{ props.showMealPlan ? '已开启' : '已隐藏' }}
+            </button>
+          </div>
+        </section>
+
         <form class="settings-row" @submit.prevent="changePassword">
           <h4>修改密码</h4>
           <p>更新密码后，其他设备需要重新登录。</p>
@@ -242,18 +254,6 @@ async function deleteAccount() {
             <button type="submit" class="settings-primary" :class="{ 'is-saved': passwordSaved }" :disabled="passwordBusy || !oldPassword || !newPassword || !confirmPassword">{{ passwordBusy ? '更新中…' : passwordSaved ? '已更新' : '更新密码' }}</button>
           </div>
         </form>
-
-        <section class="settings-row settings-row-inline">
-          <div>
-            <h4>侧栏显示「饮食计划」</h4>
-            <p>在左侧导航栏显示每周饮食计划入口，方便安排本周三餐。</p>
-          </div>
-          <div class="settings-actions">
-            <button type="button" role="switch" :aria-checked="props.showMealPlan" :class="{ 'settings-primary': props.showMealPlan }" @click="emit('toggle-meal-plan', !props.showMealPlan)">
-              {{ props.showMealPlan ? '已开启' : '已隐藏' }}
-            </button>
-          </div>
-        </section>
 
         <section class="settings-row settings-row-inline">
           <div>
