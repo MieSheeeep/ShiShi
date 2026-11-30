@@ -504,7 +504,7 @@ main {
   .sidebar-brand-row .sidebar-toggle-btn { color: inherit; }
   .sidebar-brand-row .sidebar-toggle-btn:hover { background: #ffffff16; }
 
-  .sidebar {
+  .layout .sidebar {
     padding-left: 17px;
     padding-right: 17px;
     overflow: visible;
