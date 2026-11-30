@@ -1,7 +1,6 @@
 <script setup>
 import { computed } from 'vue'
 import { buildKeepsakePreface, keepsakeHeroSubtitle } from '../keepsakeNarrative.js'
-import KitchenArtwork from './KitchenArtwork.vue'
 
 const props = defineProps({
   meals: { type: Number, default: 0 },
@@ -21,16 +20,18 @@ const preface = computed(() => buildKeepsakePreface(props))
 <template>
   <section class="keepsake-hero" data-tour="keepsake-hero">
     <div class="keepsake-copy">
-      <p class="keepsake-eyebrow">{{ preface.eyebrow }}</p>
+      <p class="keepsake-eyebrow">味觉手账</p>
       <h2>{{ preface.headline }}</h2>
       <p class="keepsake-body">{{ keepsakeHeroSubtitle(meals) }}</p>
     </div>
-    <div class="keepsake-details">
-      <div class="keepsake-summary">
-        <div class="keepsake-meta">
-          <span class="keepsake-seal">{{ levelTitle || preface.sealText }} · {{ stars }} 星</span>
-          <p class="keepsake-stats">{{ meals }} 餐 · {{ dishes }} 道菜 · {{ cookedDays }} 天</p>
-        </div>
+    <div class="keepsake-side">
+      <div class="keepsake-metrics">
+        <div><strong>{{ meals }}</strong><span>累计餐次</span></div>
+        <div><strong>{{ dishes }}</strong><span>尝试菜品</span></div>
+        <div><strong>{{ cookedDays }}</strong><span>本月开火</span></div>
+      </div>
+      <div class="keepsake-bar">
+        <span class="keepsake-seal">{{ levelTitle || preface.sealText }} · {{ stars }} 星</span>
         <button v-if="hasMonthRecords" type="button" class="kj-primary keepsake-action" :disabled="posterBusy" @click="$emit('poster')">
           {{ posterBusy ? '生成中…' : '生成本月食光海报' }}
         </button>
@@ -38,7 +39,6 @@ const preface = computed(() => buildKeepsakePreface(props))
           去厨房做第一顿饭
         </button>
       </div>
-      <KitchenArtwork class="keepsake-art" :scene="meals > 0 ? 'pot' : 'journal'" :state="meals > 0 ? 'warming' : 'invite'" />
     </div>
   </section>
 </template>

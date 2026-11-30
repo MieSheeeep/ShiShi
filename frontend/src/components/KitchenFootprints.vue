@@ -244,7 +244,18 @@ function onDetailClosed() {
 <template>
   <section class="kj kj-footprints">
     <header class="kj-compact-head">
-      <h1>下厨记录<span class="title-dot">。</span></h1>
+      <div class="kj-head-left">
+        <h1>下厨记录<span class="title-dot">。</span></h1>
+
+        <div class="kj-seg-tabs" role="tablist">
+          <button :aria-pressed="mode === 'calendar'" @click="mode = 'calendar'">
+            <CalendarDays :size="15" /> 食光月历
+          </button>
+          <button :aria-pressed="mode === 'repertoire'" @click="mode = 'repertoire'">
+            <BookMarked :size="15" /> 拿手菜进化史
+          </button>
+        </div>
+      </div>
       <button class="kj-soft-btn" @click="showManual ? (showManual = false) : openManualFor(selectedDate)">
         <Plus :size="15" /> 补记
       </button>
@@ -264,15 +275,6 @@ function onDetailClosed() {
       @poster="makePoster"
       @cook="journal.draft ? emit('cook') : emit('browse')"
     />
-
-    <div class="kj-seg-tabs" role="tablist">
-      <button :aria-pressed="mode === 'calendar'" @click="mode = 'calendar'">
-        <CalendarDays :size="15" /> 食光月历
-      </button>
-      <button :aria-pressed="mode === 'repertoire'" @click="mode = 'repertoire'">
-        <BookMarked :size="15" /> 拿手菜进化史
-      </button>
-    </div>
 
     <!-- View A: 食光月历 -->
     <div v-if="mode === 'calendar'" class="kj-calendar-layout">
