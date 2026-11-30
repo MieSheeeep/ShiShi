@@ -1,0 +1,70 @@
+.kj-view-toggle button,
+.kj-seg-tabs button,
+.kj-photo-btn,
+.kj-upload-btn,
+.kj-timer-btn,
+.kj-cook-flow :is(button, .kj-cam-btn, .kj-photo-drop, .kj-upload),
+.kj-cook-shell :is(.kj-topbar-actions, .kj-step-nav, .kj-step-actions, .kj-finish-foot) button {
+  min-height: 44px;
+}
+
+.kj-workspace :is(.kj-heat-art, .kj-celebrate-art, .kj-seal-preview) {
+  max-inline-size: 100%;
+  margin-inline: auto;
+  pointer-events: none;
+}
+
+@media (max-width: 1023px) {
+  .kj-cook-flow :is(.kj-stepper-bar, .kj-step-nav, .kj-step-actions),
+  .kj-cook-shell :is(.kj-step-nav, .kj-step-actions),
+  .kj-finish-foot {
+    position: sticky;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    z-index: 12;
+    background: rgba(255, 253, 248, 0.96);
+    backdrop-filter: blur(8px);
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    box-shadow: 0 -4px 18px rgba(28, 42, 34, 0.08);
+  }
+
+  .kj-stage-grid,
+  .kj-quest-list {
+    padding-bottom: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .kj-cook .kj-cook-flow,
+  .kj-cook-flow,
+  .kj-cook-shell {
+    width: 100%;
+    max-width: 1080px;
+    margin-inline: auto;
+    box-sizing: border-box;
+  }
+
+  .kj-cook-flow {
+    gap: 20px;
+  }
+
+  .kj-cook-flow :is(.craft-cook-prep, .kj-step-stage, .kj-step-card) {
+    min-width: 0;
+    padding: 24px clamp(24px, 3vw, 40px);
+  }
+
+  .kj-cook-flow .craft-cook-prep ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+
+  .kj-cook-flow .craft-cook-prep li {
+    border-top: 1px solid var(--border);
+  }
+
+  .kj-cook-flow .kj-step-text {
+    max-inline-size: 65ch;
+  }
+}

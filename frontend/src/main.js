@@ -13,5 +13,7 @@ import './onboarding.css'
 import './craft-motion.css'
 import './kitchen-artwork.css'
 import './responsive-foundation.css'
+import './responsive-home-cooking.css'
+import './responsive-cooking.css'
 
 createApp(App).mount('#app')
