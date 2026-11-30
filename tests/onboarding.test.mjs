@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   INTEREST_GROUPS, filterStartersByInterest, PAGE_GUIDES, loadOnboarding, saveOnboarding,
   markWelcomeDone, shouldShowPageGuide, markPageSeen, muteAllGuides, resetOnboarding, SPOTLIGHT_STEPS,
@@ -16,22 +17,45 @@ function memoryStorage() {
 const defaults = { welcomeDone: false, seenPages: [], guidesMuted: false }
 
 test('spotlight steps cover every guide page and target distinct tour anchors', () => {
+  const expected = {
+    recipes: ['command-hero', 'import-btn', 'tonight-btn', 'daily-strip', 'recipe-search', 'recipe-grid'],
+    pantry: ['fridge-tabs', 'fridge-add', 'fridge-quick', 'fridge-ai'],
+    today: ['quest-rank', 'quest-blindbox', 'quest-stage', 'quest-start'],
+    records: ['keepsake-hero', 'record-tabs', 'record-calendar', 'record-add'],
+    menu: ['menu-recipes', 'menu-generate', 'menu-match'],
+    shopping: ['shopping-items', 'shopping-export', 'shopping-finish'],
+  }
   assert.deepEqual(Object.keys(SPOTLIGHT_STEPS), Object.keys(PAGE_GUIDES))
+  assert.deepEqual(Object.keys(SPOTLIGHT_STEPS), Object.keys(expected))
   const selectors = new Set()
-  for (const steps of Object.values(SPOTLIGHT_STEPS)) {
-    assert.ok(steps.length >= 2 && steps.length <= 3)
+  for (const [page, steps] of Object.entries(SPOTLIGHT_STEPS)) {
+    assert.deepEqual(steps.map(step => step.selector), expected[page].map(anchor => `[data-tour="${anchor}"]`), page)
     for (const { selector, title, body } of steps) {
-      assert.match(selector, /^\[data-tour="[a-z-]+"\]$/)
       assert.ok(title.trim() && body.trim())
       assert.equal(selectors.has(selector), false)
       selectors.add(selector)
     }
   }
-  assert.deepEqual(SPOTLIGHT_STEPS.recipes.map(step => step.selector), [
-    '[data-tour="command-hero"]', '[data-tour="import-btn"]', '[data-tour="tonight-btn"]',
-  ])
-  for (const anchor of ['fridge-tabs', 'fridge-add', 'quest-stage', 'keepsake-hero']) {
-    assert.ok(selectors.has(`[data-tour="${anchor}"]`))
+  assert.equal(selectors.size, 24)
+})
+
+test('spotlight anchors are declared in their page templates', () => {
+  const pageTemplates = {
+    recipes: ['App.vue', 'components/KitchenCommandHero.vue'],
+    pantry: ['components/FridgeManager.vue'],
+    today: ['components/CookingWorkspace.vue'],
+    records: ['components/KeepsakeHero.vue', 'components/KitchenFootprints.vue'],
+    menu: ['components/MenuReview.vue'],
+    shopping: ['App.vue'],
+  }
+  for (const [page, paths] of Object.entries(pageTemplates)) {
+    const templates = paths.map(path => readFileSync(new URL(`../frontend/src/${path}`, import.meta.url), 'utf8'))
+    const anchors = templates.flatMap(template =>
+      [...template.matchAll(/\bdata-tour="(?:[^"']*\? ')?([a-z-]+)(?:'[^"\n]*)?"/g)].map(([, anchor]) => anchor),
+    )
+    for (const { selector } of SPOTLIGHT_STEPS[page]) {
+      assert.ok(anchors.some(anchor => selector === `[data-tour="${anchor}"]`), `${page} is missing ${selector}`)
+    }
   }
 })
 

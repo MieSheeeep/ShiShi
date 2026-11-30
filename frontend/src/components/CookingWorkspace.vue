@@ -450,7 +450,7 @@ const stageGoals = dish => starGoalsForDish(dish)
       </div>
     </header>
 
-    <section v-if="!draft && rank" class="kj-card kj-rank-card" aria-label="段位赛进度">
+    <section v-if="!draft && rank" class="kj-card kj-rank-card" data-tour="quest-rank" aria-label="段位赛进度">
       <div class="kj-rank-main">
         <div class="kj-rank-emblem">
           <Award :size="20" />
@@ -545,7 +545,7 @@ const stageGoals = dish => starGoalsForDish(dish)
       </section>
 
       <!-- Today's Blind Box -->
-      <section class="kj-card kj-blindbox">
+      <section class="kj-card kj-blindbox" data-tour="quest-blindbox">
         <div class="kj-spread">
           <div>
             <span class="kj-tag">今日盲盒{{ journal.quest?.blind_box?.date ? ' · ' + journal.quest.blind_box.date : '' }}</span>

@@ -9,7 +9,7 @@ function generate(){if(props.hasList)replacing.value=true;else emit('generate')}
 </script>
 <template>
 <section class="menu-review">
-  <div class="page-heading"><div><div class="eyebrow">PLAN BEFORE YOU SHOP</div><h1>本次菜单<span class="title-dot">。</span></h1><p>先确认要做的菜，再整理需要买的材料。</p></div><button class="secondary" @click="emit('browse')"><Plus :size="15"/>继续选菜</button></div>
+  <div class="page-heading"><div><div class="eyebrow">PLAN BEFORE YOU SHOP</div><h1>本次菜单<span class="title-dot">。</span></h1><p>先确认要做的菜，再整理需要买的材料。</p></div><button class="secondary" data-tour="menu-match" @click="emit('browse')"><Plus :size="15"/>继续选菜</button></div>
   <div class="meal-steps"><span>1 选菜</span><strong>2 确认菜单</strong><span>3 核对采购</span></div>
   <template v-if="recipes.length">
     <div class="menu-heading"><h2>这次准备做 {{recipes.length}} 道菜</h2><span class="muted">生成清单前，可以随时调整</span></div>

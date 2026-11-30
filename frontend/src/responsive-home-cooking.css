@@ -262,3 +262,92 @@
     padding-top: 10px;
   }
 }
+
+/* Balanced single-card KitchenCommandHero (eliminates empty middle gap & nested box) */
+.kitchen-command-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  padding: 20px 26px;
+  margin-bottom: 16px;
+  border: 1px solid #e7d8c1;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fffaf0 0%, #f6ebda 100%);
+  box-shadow: 0 4px 18px rgba(45, 58, 44, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+}
+
+.kitchen-command-copy {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  background: none;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.kitchen-command-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.kitchen-command-hero h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+  color: var(--ink, #1f3d31);
+}
+
+.kitchen-command-rank {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(166, 62, 45, 0.1);
+  color: #8f3526;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.kitchen-command-greeting {
+  margin: 0;
+  font-size: 13px;
+  color: #5e6659;
+  line-height: 1.5;
+}
+
+.kitchen-command-hero .kitchen-command-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+}
+
+.kitchen-command-hero .kitchen-command-actions button {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .kitchen-command-hero {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .kitchen-command-hero .kitchen-command-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .kitchen-command-hero .kitchen-command-actions > :first-child {
+    grid-column: 1 / -1;
+  }
+}

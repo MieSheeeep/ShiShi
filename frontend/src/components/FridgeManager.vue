@@ -230,8 +230,8 @@ onBeforeUnmount(() => { clearTimeout(matchTimer); document.removeEventListener('
   <section class="kj kj-search-page">
     <header class="kj-compact-head">
       <h1>{{ showInventory ? '常备食材' : '按食材搜菜' }}<span class="title-dot">。</span></h1>
-      <div class="kj-head-actions">
-        <button v-if="showInventory" class="kj-primary" data-tour="fridge-add" :disabled="!ready || busy" @click="edit()"><Plus :size="15" />添加</button>
+      <div class="kj-head-actions" data-tour="fridge-add">
+        <button v-if="showInventory" class="kj-primary" :disabled="!ready || busy" @click="edit()"><Plus :size="15" />添加</button>
         <button class="kj-soft-btn" data-tour="fridge-tabs" @click="showInventory = !showInventory">
           <Refrigerator :size="15" /> {{ showInventory ? '返回搜菜' : `常备食材${active.length ? ' (' + active.length + ')' : ''}` }}
         </button>
@@ -254,7 +254,7 @@ onBeforeUnmount(() => { clearTimeout(matchTimer); document.removeEventListener('
           <button v-if="rawInput" type="button" class="kj-clear-btn" aria-label="清空" @click="rawInput = ''; aiDishes = []"><X :size="15" /></button>
         </label>
 
-        <div class="kj-chip-strip" role="group" aria-label="常见食材快选">
+        <div class="kj-chip-strip" data-tour="fridge-quick" role="group" aria-label="常见食材快选">
           <button v-if="active.length" type="button" class="kj-chip-btn is-accent" @click="fillFromFridge">
             带入冰箱 ({{ active.length }})
           </button>
@@ -286,7 +286,7 @@ onBeforeUnmount(() => { clearTimeout(matchTimer); document.removeEventListener('
         <div class="kj-fuzzy-bar">
           <span class="kj-muted" v-if="tokens.length">已识别：{{ tokens.join('、') }}</span>
           <span class="kj-muted" v-else>点上面标签或直接打字，不用填克数</span>
-          <button class="kj-primary" :disabled="aiBusy || (!tokens.length && !active.length)" @click="askAi()">
+          <button class="kj-primary" data-tour="fridge-ai" :disabled="aiBusy || (!tokens.length && !active.length)" @click="askAi()">
             <Sparkles :size="15" /> {{ aiBusy ? 'AI 正在想…' : 'AI 灵感推荐' }}
           </button>
         </div>

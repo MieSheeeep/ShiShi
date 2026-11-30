@@ -247,7 +247,7 @@ function onDetailClosed() {
       <div class="kj-head-left">
         <h1>下厨记录<span class="title-dot">。</span></h1>
 
-        <div class="kj-seg-tabs" role="tablist">
+        <div class="kj-seg-tabs" data-tour="record-tabs" role="tablist">
           <button :aria-pressed="mode === 'calendar'" @click="mode = 'calendar'">
             <CalendarDays :size="15" /> 食光月历
           </button>
@@ -256,7 +256,7 @@ function onDetailClosed() {
           </button>
         </div>
       </div>
-      <button class="kj-soft-btn" @click="showManual ? (showManual = false) : openManualFor(selectedDate)">
+      <button class="kj-soft-btn" data-tour="record-add" @click="showManual ? (showManual = false) : openManualFor(selectedDate)">
         <Plus :size="15" /> 补记
       </button>
     </header>
@@ -278,7 +278,7 @@ function onDetailClosed() {
 
     <!-- View A: 食光月历 -->
     <div v-if="mode === 'calendar'" class="kj-calendar-layout">
-      <article class="kj-card kj-calendar-card">
+      <article class="kj-card kj-calendar-card" data-tour="record-calendar">
         <div class="kj-cal-head">
           <div class="kj-cal-nav">
             <button type="button" class="kj-icon-btn" aria-label="上个月" @click="shiftMonth(-1)"><ChevronLeft :size="17" /></button>
@@ -372,7 +372,7 @@ function onDetailClosed() {
         <div v-else class="kj-card kj-day-empty">
           <Sparkles :size="22" stroke-width="1.5" />
           <p class="kj-muted">这一天还没有下厨记录</p>
-          <button class="kj-primary" data-tour="record-add" @click="openManualFor(selectedDate)">补记这一天</button>
+          <button class="kj-primary" @click="openManualFor(selectedDate)">补记这一天</button>
         </div>
       </aside>
     </div>
