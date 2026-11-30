@@ -784,3 +784,188 @@ main {
   from { background-position: 0 0; }
   to { background-position: 20px -24px; }
 }
+
+.spotlight-layer { position: fixed; inset: 0; z-index: 1200; overflow: hidden; }
+.spotlight-ring, .spotlight-shade { position: fixed; pointer-events: none; }
+.spotlight-shade { inset: 0; background: rgba(24, 34, 28, 0.56); }
+.spotlight-ring {
+  box-sizing: border-box;
+  border-radius: 14px;
+  box-shadow: 0 0 0 9999px rgba(20, 32, 26, 0.54), 0 0 0 3px #d8a85c;
+}
+.spotlight-ring::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px #d8a85c, 0 0 14px 4px #d8a85c;
+  animation: spotlight-breathe 2.1s ease-in-out infinite alternate;
+}
+.spotlight-card {
+  position: fixed;
+  box-sizing: border-box;
+  padding: 16px;
+  border: 1px solid #d8a85c;
+  border-radius: 20px;
+  background: #fffaf0;
+  color: var(--ink, #192c23);
+  box-shadow: 0 14px 40px rgba(24, 34, 28, .24);
+  overflow: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+.spotlight-step { animation: spotlight-pop 280ms cubic-bezier(.2, .85, .35, 1.2) both; }
+.spotlight-count { color: #526b59; font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.spotlight-card h2 { margin: 5px 0 6px; font-size: 1.2rem; }
+.spotlight-card p { margin: 0 0 12px; line-height: 1.5; }
+.spotlight-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.spotlight-actions button { min-height: 44px; }
+.spotlight-mute { margin-inline-end: auto; }
+.spotlight-actions .text-button { padding-inline: 5px; }
+@keyframes spotlight-breathe { from { opacity: .35; } to { opacity: .9; } }
+@keyframes spotlight-pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .spotlight-ring::after, .spotlight-step { animation: none; }
+}
+
+@media (min-width: 769px) {
+  .layout .sidebar {
+    background: linear-gradient(180deg, #1f3d31 0%, #172e25 100%);
+    border-right-color: #29483a;
+    color: #f8f1e3;
+  }
+  .layout .sidebar .brand, .layout .sidebar .profile strong { color: #fff6e9; }
+  .layout .sidebar .brand small, .layout .sidebar .sidebar-label,
+  .layout .sidebar .profile-level { color: #e3be8a; }
+  .layout .sidebar .brand-symbol, .layout .sidebar .avatar {
+    color: #f4d4a5;
+    background: #ffffff18;
+    border: 1px solid #ebcc9b40;
+  }
+  .layout .sidebar nav button { color: #e7e9db; }
+  .layout .sidebar nav button:not(.active):hover { color: #fff6e9; background: #ffffff16; }
+  .layout .sidebar nav button.active {
+    color: #214032;
+    background: #fbf0dc;
+    box-shadow: inset 3px 0 #bd824f, 0 4px 12px #0c221f35;
+  }
+  .layout .sidebar nav button.active svg { color: #916039; }
+  .layout .sidebar .sidebar-note {
+    background: #eacc9f12;
+    border: 1px solid #eacc9f30;
+    color: #fff0d8;
+  }
+  .layout .sidebar .sidebar-note p { color: #ded8c3; }
+  .layout .sidebar .sidebar-note svg { color: #d9b587; }
+  .layout .sidebar .profile { border-color: #f5dec232; }
+}
+
+.kitchen-command-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 26%);
+  gap: 8px;
+  padding: 8px;
+  margin-bottom: 24px;
+  border: 1px solid #e4d4b5;
+  border-radius: 24px;
+  background: #f7edd9;
+  box-shadow: 0 12px 32px #3c332115;
+}
+.kitchen-command-main {
+  padding: clamp(16px, 3.3vw, 40px);
+  border-radius: 17px;
+  background: radial-gradient(ellipse at top left, #fffaf0, #f4e6cb);
+  min-width: 0;
+}
+.kitchen-command-main h1 {
+  margin: 0;
+  color: #214032;
+  font-size: clamp(28px, 4vw, 48px);
+  line-height: 1.14;
+}
+.kitchen-command-greeting {
+  margin: 12px 0 16px;
+  color: #63503a;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.kitchen-command-stats, .kitchen-command-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kitchen-command-stats { padding: 0; margin: 0 0 18px; list-style: none; }
+.kitchen-command-stats li {
+  padding: 5px 9px;
+  border: 1px solid #e5d1aa;
+  border-radius: 6px;
+  background: #fff8e8;
+  color: #59462e;
+  font-size: 12px;
+  font-weight: 600;
+}
+.kitchen-command-actions button {
+  min-height: 44px;
+  max-width: 100%;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  transition: transform .25s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s ease;
+}
+.kitchen-command-actions button svg { flex: none; }
+.kitchen-command-actions button:active, .card-cook-btn:active { transform: scale(.94); }
+.kitchen-command-actions .kitchen-command-resume {
+  color: #4e3216;
+  border-color: #d8a85c;
+  background: #f4d295;
+}
+.kitchen-command-art {
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  border-radius: 17px;
+  background: radial-gradient(ellipse at 50% 42%, #42604a, #1b3529 80%);
+  overflow: hidden;
+}
+.kitchen-command-art .craft-illus-wrap.is-sm { width: min(100%, 10rem); }
+.kitchen-command-art .craft-illustration { border-radius: 14px; mix-blend-mode: normal; }
+.kitchen-command-art .illustration-steam { stroke: #f5d3a1; }
+.card-bottom { gap: 5px 8px; flex-wrap: wrap; }
+.card-duration { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.card-cook-btn {
+  min-height: 32px;
+  margin-inline-start: auto;
+  padding: 4px 8px;
+  gap: 4px;
+  border: 1px solid #dfc394;
+  border-radius: 9px;
+  background: #f9ebd1;
+  color: #6a3f22;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform .2s ease, background .2s ease;
+}
+.card-cook-btn:hover:not(:disabled) { background: #f4d295; }
+
+@media (max-width: 600px) {
+  .kitchen-command-hero { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .kitchen-command-art { max-height: 96px; }
+  .kitchen-command-art .craft-illus-wrap.is-sm { width: min(100%, 5rem); }
+}
+
+@media (max-width: 480px) {
+  .spotlight-card {
+    inset: auto 12px max(12px, env(safe-area-inset-bottom));
+    width: auto;
+    max-width: 360px;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-bottom));
+    margin-inline: auto;
+    padding: 14px;
+  }
+  .spotlight-actions .primary, .spotlight-actions .secondary { padding-inline: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kitchen-command-actions button, .card-cook-btn { transition: none; }
+  .kitchen-command-actions button:active, .card-cook-btn:active { transform: none; }
+}

@@ -231,8 +231,8 @@ onBeforeUnmount(() => { clearTimeout(matchTimer); document.removeEventListener('
     <header class="kj-compact-head">
       <h1>{{ showInventory ? '常备食材' : '按食材搜菜' }}<span class="title-dot">。</span></h1>
       <div class="kj-head-actions">
-        <button v-if="showInventory" class="kj-primary" :disabled="!ready || busy" @click="edit()"><Plus :size="15" />添加</button>
-        <button class="kj-soft-btn" @click="showInventory = !showInventory">
+        <button v-if="showInventory" class="kj-primary" data-tour="fridge-add" :disabled="!ready || busy" @click="edit()"><Plus :size="15" />添加</button>
+        <button class="kj-soft-btn" data-tour="fridge-tabs" @click="showInventory = !showInventory">
           <Refrigerator :size="15" /> {{ showInventory ? '返回搜菜' : `常备食材${active.length ? ' (' + active.length + ')' : ''}` }}
         </button>
       </div>

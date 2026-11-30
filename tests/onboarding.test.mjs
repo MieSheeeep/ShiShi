@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   INTEREST_GROUPS, filterStartersByInterest, PAGE_GUIDES, loadOnboarding, saveOnboarding,
-  markWelcomeDone, shouldShowPageGuide, markPageSeen, muteAllGuides, resetOnboarding,
+  markWelcomeDone, shouldShowPageGuide, markPageSeen, muteAllGuides, resetOnboarding, SPOTLIGHT_STEPS,
 } from '../frontend/src/onboarding.js'
 
 function memoryStorage() {
@@ -14,6 +14,26 @@ function memoryStorage() {
 }
 
 const defaults = { welcomeDone: false, seenPages: [], guidesMuted: false }
+
+test('spotlight steps cover every guide page and target distinct tour anchors', () => {
+  assert.deepEqual(Object.keys(SPOTLIGHT_STEPS), Object.keys(PAGE_GUIDES))
+  const selectors = new Set()
+  for (const steps of Object.values(SPOTLIGHT_STEPS)) {
+    assert.ok(steps.length >= 2 && steps.length <= 3)
+    for (const { selector, title, body } of steps) {
+      assert.match(selector, /^\[data-tour="[a-z-]+"\]$/)
+      assert.ok(title.trim() && body.trim())
+      assert.equal(selectors.has(selector), false)
+      selectors.add(selector)
+    }
+  }
+  assert.deepEqual(SPOTLIGHT_STEPS.recipes.map(step => step.selector), [
+    '[data-tour="command-hero"]', '[data-tour="import-btn"]', '[data-tour="tonight-btn"]',
+  ])
+  for (const anchor of ['fridge-tabs', 'fridge-add', 'quest-stage', 'keepsake-hero']) {
+    assert.ok(selectors.has(`[data-tour="${anchor}"]`))
+  }
+})
 
 test('accounts have independent onboarding state', () => {
   const storage = memoryStorage()

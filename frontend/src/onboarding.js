@@ -52,6 +52,34 @@ export const PAGE_GUIDES = {
   },
 }
 
+export const SPOTLIGHT_STEPS = {
+  recipes: [
+    { selector: '[data-tour="command-hero"]', title: '今日掌勺台', body: '在这里查看今天的下厨灵感和快捷入口。' },
+    { selector: '[data-tour="import-btn"]', title: '把好做法收进食谱库', body: '粘贴豆果或小红书链接，也可以让 AI 生成食谱草稿。' },
+    { selector: '[data-tour="tonight-btn"]', title: '今晚吃什么？', body: '拿不定主意时，从收藏里随机翻出一道菜。' },
+  ],
+  pantry: [
+    { selector: '[data-tour="fridge-tabs"]', title: '库存与找菜', body: '在按食材搜菜和冰箱库存之间切换，看看家里的存货能做什么。' },
+    { selector: '[data-tour="fridge-add"]', title: '录入家里的食材', body: '把现有食材和调料加进库存，方便核对缺料。' },
+  ],
+  today: [
+    { selector: '[data-tour="quest-stage"]', title: '三章九关，练出拿手菜', body: '按关卡练习，也可以跳过挑战直接开火。' },
+    { selector: '[data-tour="quest-start"]', title: '开始做饭', body: '开火后可以逐步勾选做法，按需要使用计时器。' },
+  ],
+  records: [
+    { selector: '[data-tour="keepsake-hero"]', title: '翻开味觉手账', body: '回顾下厨照片和心得，也可以一键生成食光海报。' },
+    { selector: '[data-tour="record-add"]', title: '补记一餐', body: '选中日期，点「补记这一天」记录漏掉的那一餐。' },
+  ],
+  menu: [
+    { selector: '[data-tour="menu-recipes"]', title: '核对本次菜单', body: '确认这一餐要做的菜，再准备材料。' },
+    { selector: '[data-tour="menu-generate"]', title: '生成采购清单', body: '确认菜单后合并重复食材，并按在库数量核对差额。' },
+  ],
+  shopping: [
+    { selector: '[data-tour="shopping-items"]', title: '边买边勾', body: '采买时勾选已备齐的食材，也可以直接调整数量。' },
+    { selector: '[data-tour="shopping-export"]', title: '带走这份清单', body: '导出文本清单，买菜时随手核对。' },
+  ],
+}
+
 const DEFAULTS = Object.freeze({ welcomeDone: false, seenPages: [], guidesMuted: false })
 
 function keyFor(accountId) {

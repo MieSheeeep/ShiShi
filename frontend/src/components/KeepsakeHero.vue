@@ -19,7 +19,7 @@ const preface = computed(() => buildKeepsakePreface(props))
 </script>
 
 <template>
-  <section class="keepsake-hero">
+  <section class="keepsake-hero" data-tour="keepsake-hero">
     <div class="keepsake-preface">
       <p class="keepsake-eyebrow">{{ preface.eyebrow }}</p>
       <h2>{{ preface.headline }}</h2>

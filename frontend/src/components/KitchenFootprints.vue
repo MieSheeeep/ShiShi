@@ -371,7 +371,7 @@ function onDetailClosed() {
         <div v-else class="kj-card kj-day-empty">
           <Sparkles :size="22" stroke-width="1.5" />
           <p class="kj-muted">这一天还没有下厨记录</p>
-          <button class="kj-primary" @click="openManualFor(selectedDate)">补记这一天</button>
+          <button class="kj-primary" data-tour="record-add" @click="openManualFor(selectedDate)">补记这一天</button>
         </div>
       </aside>
     </div>

@@ -192,6 +192,8 @@ AI 相关接口在未配置模型时返回 422，`detail` 提示先在账号面�
 
 `POST /api/starter-recipes/import` 接收 `{ "names": ["番茄炒蛋"] }`。重复的请求名称、未知名称和当前账号已有的同名食谱会被跳过。`imported` 包含本次新建的 V2 食谱，`count` 是实际新增数量。若全部跳过，则返回 `{ "imported": [], "count": 0 }`。
 
+四步向导在完成时保存非空昵称，并按实际选择导入食谱。勾选基础调料开关后，向导读取冰箱分类，再为缺少的在库调料逐项提交 `POST /api/fridge/items`。完成事件 `completed` 提供 `{ importedCount, guidesMuted, openAiSettings, nickname }`，供后续页面接入保存引导偏好和打开账号面板的 AI 设置页签。
+
 ## 五、完整流程示例
 
 ```http

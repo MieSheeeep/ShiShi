@@ -543,7 +543,7 @@ const stageGoals = dish => starGoalsForDish(dish)
       <!-- Chapters -->
       <div class="kj-chapters">
         <section v-for="chapter in questChapters" :key="chapter.id" :class="['kj-chapter', { 'is-locked': chapter.unlocked === false }]">
-          <div class="kj-chapter-head">
+          <div class="kj-chapter-head" :data-tour="chapter === questChapters[0] ? 'quest-stage' : undefined">
             <div>
               <span class="kj-chapter-num">第 {{ chapter.number }} 章</span>
               <h2>{{ chapter.title }}</h2>
@@ -577,7 +577,7 @@ const stageGoals = dish => starGoalsForDish(dish)
               <div class="kj-stage-foot">
                 <button v-if="stage.state === 'cleared' && stage.last_session_id" class="kj-link" @click="viewStageRecord(stage)">回看记录</button>
                 <span v-else class="kj-muted">{{ stage.unlocked === false ? '上一章 3 星后解锁' : stage.state === 'revenge' ? '再战一次翻盘' : '内置菜谱直开' }}</span>
-                <button :class="stage.state === 'cleared' ? 'kj-soft-btn' : 'kj-primary'" :disabled="journal.finalizing || stage.unlocked === false" @click="openBriefing(stage)">
+                <button :class="stage.state === 'cleared' ? 'kj-soft-btn' : 'kj-primary'" :disabled="journal.finalizing || stage.unlocked === false" :data-tour="chapter === questChapters[0] && stage === chapter.stages[0] ? 'quest-start' : undefined" @click="openBriefing(stage)">
                   <Lock v-if="stage.unlocked === false" :size="14" />
                   <Flame v-else :size="14" />
                   {{ stage.unlocked === false ? '未解锁' : stage.state === 'cleared' ? '再练一次' : stage.state === 'revenge' ? '去复仇' : '开始闯关' }}
