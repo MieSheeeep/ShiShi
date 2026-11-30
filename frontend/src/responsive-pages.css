@@ -34,11 +34,40 @@
 }
 
 .kj-footprints .keepsake-hero {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
   padding: 16px;
+  margin-bottom: 18px;
 }
 
-.kj-footprints .keepsake-body {
-  margin-block: 6px 10px;
+.kj-footprints .keepsake-hero .keepsake-body {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.kj-footprints .keepsake-details {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.kj-footprints .keepsake-meta {
+  gap: 6px 10px;
+}
+
+.kj-footprints .keepsake-seal {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.kj-footprints .keepsake-art {
+  width: clamp(88px, 10vw, 144px);
+  flex: none;
+}
+
+.kj.kj-footprints .keepsake-hero .keepsake-action {
+  margin-top: 8px;
 }
 
 .shopping-panel .shopping-row {
@@ -118,7 +147,32 @@
 }
 
 @media (max-width: 767px) {
-  .kj-footprints .keepsake-hero > .craft-illus-wrap {
+  .kj-footprints .kj-compact-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .kj-footprints .keepsake-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+
+  .kj-footprints .keepsake-hero .keepsake-eyebrow {
+    margin-bottom: 3px;
+    font-size: 10px;
+  }
+
+  .kj-footprints .keepsake-hero h2 {
+    font-size: 19px;
+  }
+
+  .kj-footprints .keepsake-hero .keepsake-body {
+    margin-top: 3px;
+  }
+
+  .kj-footprints .keepsake-art {
     display: none;
   }
 
@@ -170,14 +224,6 @@
 }
 
 @media (min-width: 768px) {
-  .kj-footprints .keepsake-hero {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 160px);
-  }
-
-  .kj-footprints .keepsake-hero > .craft-illus-wrap {
-    max-width: 160px;
-  }
-
   .kj-footprints .kj-calendar-layout {
     grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
     align-items: start;
@@ -197,56 +243,16 @@
 
 @media (min-width: 1024px) {
   .kj-footprints .keepsake-hero {
-    padding: 14px 20px;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 16px;
-  }
-
-  .kj-footprints .keepsake-preface {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 12px;
+    gap: 24px;
+    padding: 20px 26px;
+    margin-bottom: 18px;
   }
 
   .kj-footprints .keepsake-hero h2 {
-    font-size: 20px;
-  }
-
-  .kj-footprints .keepsake-eyebrow {
-    display: none;
-  }
-
-  .kj-footprints .keepsake-hero .keepsake-body {
-    margin: 4px 0 0;
-    font-size: 13px;
-  }
-
-  .kj-footprints :is(.keepsake-copy h2, .keepsake-body) {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .kj-footprints :is(.keepsake-meta, .keepsake-meta .keepsake-stats) {
-    flex-wrap: nowrap;
-    gap: 6px;
-    white-space: nowrap;
-  }
-
-  .kj-footprints .keepsake-seal,
-  .kj-footprints .keepsake-stats span {
-    padding: 4px 8px;
-  }
-
-  .kj-footprints .keepsake-hero .keepsake-action {
-    margin-top: 0;
-    white-space: nowrap;
-  }
-
-  .kj-footprints .keepsake-hero > .keepsake-art {
-    width: auto;
-    height: 72px;
+    font-size: clamp(22px, 2vw, 30px);
   }
 
   .kj-footprints .kj-calendar-layout {
@@ -321,30 +327,6 @@
   .layout .content:has(.kj-footprints) {
     padding-inline: 20px;
   }
-
-  .kj-footprints .keepsake-preface {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 4px 10px;
-  }
-
-  .kj-footprints .keepsake-copy {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-  }
-
-  .kj-footprints .keepsake-copy h2 {
-    flex: 0 1 auto;
-  }
-
-  .kj-footprints .keepsake-body {
-    flex: 1 1 6em;
-  }
-
-  .kj-footprints .keepsake-hero .keepsake-action {
-    min-height: 36px;
-  }
 }
 
 @media (min-width: 1440px) {
@@ -352,5 +334,43 @@
     width: 100%;
     max-width: var(--content-max);
     margin-inline: auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  .kj.kj-search-page .fridge-filters {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: nowrap;
+  }
+
+  .kj.kj-search-page .fridge-filters .search {
+    flex: 1 1 320px;
+    min-width: 0;
+  }
+
+  .kj.kj-search-page .fridge-filters .search input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .kj.kj-search-page .fridge-filters select {
+    flex: 0 0 180px;
+  }
+
+  .kj.kj-search-page :is(.fridge-food-grid, .kj-match-grid) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+  }
+
+  .kj.kj-search-page :is(.fridge-food, .kj-match-card) {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .kj.kj-search-page :is(.fridge-food-actions, .kj-match-actions) {
+    margin-top: auto;
   }
 }

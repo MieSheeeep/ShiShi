@@ -46,6 +46,10 @@ export function buildKeepsakePreface({
   }
 }
 
+export function keepsakeHeroSubtitle(meals) {
+  return meals > 0 ? '翻开手账，回味亲手做过的饭。' : '从第一顿饭，记下厨房里的烟火气。'
+}
+
 export function formatStampDate(isoString) {
   const date = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/.exec(isoString)
   if (!date || !Number.isFinite(Date.parse(isoString))) return ''

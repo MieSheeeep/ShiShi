@@ -107,6 +107,33 @@
     grid-column: 1 / -1;
   }
 
+  .filter-toolbar .filter-groups .tag-choice-group {
+    border-bottom: 0;
+  }
+
+  .recipe-grid .add-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    justify-items: start;
+    align-content: center;
+    gap: 4px 12px;
+    text-align: left;
+  }
+
+  .recipe-grid .add-card > span {
+    grid-row: span 2;
+    align-self: center;
+  }
+
+  .recipe-grid .add-card strong {
+    font-size: 14px;
+  }
+
+  .recipe-grid .add-card p {
+    margin: 0;
+    font-size: 12px;
+  }
+
   .recipe-grid {
     grid-template-columns: 1fr;
   }
@@ -158,6 +185,11 @@
     gap: 20px;
   }
 
+  .recipe-grid .add-card {
+    height: 100%;
+    min-height: 280px;
+  }
+
   .kj-cook .kj-cook-flow,
   .kj-cook-flow {
     width: 100%;
@@ -171,7 +203,7 @@
     padding: 16px 22px;
     gap: 16px;
     margin-bottom: 14px;
-    grid-template-columns: minmax(0, 1fr) 112px;
+    grid-template-columns: minmax(0, 1fr) 96px;
     align-items: center;
   }
 
@@ -180,10 +212,11 @@
     margin-bottom: 4px;
   }
 
-  .kitchen-command-art {
-    width: 112px;
-    min-height: 82px;
-    padding: 8px;
+  .kitchen-command-hero .kitchen-command-art {
+    box-sizing: border-box;
+    width: 96px;
+    min-height: 0;
+    padding: 0;
   }
 
   .daily-feature,
@@ -192,14 +225,24 @@
     padding: 10px 16px;
   }
 
+  .daily-feature :where(p, .daily-copy),
+  .daily-strip :where(p, .daily-copy) {
+    -webkit-line-clamp: 1;
+  }
+
   .library-tools,
   .filter-toolbar {
     margin: 0 0 12px;
     align-items: center;
   }
 
+  .filter-toolbar .library-actions {
+    align-self: center;
+  }
+
   .recipe-grid {
     align-items: stretch;
+    grid-auto-rows: 1fr;
   }
 
   .recipe-card {

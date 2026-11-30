@@ -108,10 +108,21 @@
 
   .layout .topbar { display: none; }
   .layout .sidebar .brand { flex: none; }
-  .layout .sidebar nav button { min-width: 0; }
+  .layout .sidebar nav button {
+    min-width: 0;
+    color: #6b7269;
+  }
+
+  .layout .sidebar nav button svg {
+    color: inherit;
+    stroke: currentColor;
+  }
+
+  .layout .sidebar nav button:focus:not(:focus-visible) { outline: none; }
+
   .layout .sidebar nav button.active {
     background: transparent;
-    color: var(--brand-seal);
+    color: #a63e2d;
     font-weight: 600;
   }
 
@@ -347,8 +358,6 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .kitchen-command-actions button:last-child { grid-column: 1 / -1; }
 
   .daily-slit-title {
     display: -webkit-box;
