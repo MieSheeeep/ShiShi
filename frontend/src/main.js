@@ -15,5 +15,6 @@ import './kitchen-artwork.css'
 import './responsive-foundation.css'
 import './responsive-home-cooking.css'
 import './responsive-cooking.css'
+import './responsive-pages.css'
 
 createApp(App).mount('#app')

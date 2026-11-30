@@ -1,0 +1,216 @@
+.fridge-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+
+.fridge-filters :is(.search, .fridge-search, input) {
+  flex: 1 1 240px;
+  min-width: 200px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.fridge-filters .search {
+  padding-inline: 8px;
+}
+
+.fridge-filters .search svg {
+  flex: none;
+}
+
+.fridge-filters :is(select, [role="group"]) {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+.kj.kj-search-page button,
+.modal.fridge-dialog button,
+.kj-footprints :is(.kj-cal-nav button, .kj-cal-meta button, .keepsake-action),
+.modal.account-panel :is(.account-tabs button, .close),
+.auth-screen .auth-card :is(button[type="submit"], .auth-switch button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.kj-footprints .keepsake-hero {
+  padding: 16px;
+}
+
+.kj-footprints .keepsake-body {
+  margin-block: 6px 10px;
+}
+
+.shopping-panel .shopping-row {
+  min-height: 52px;
+  box-sizing: border-box;
+}
+
+.shopping-panel .shopping-row > input[type="checkbox"] {
+  flex: 0 0 22px;
+  min-width: 22px;
+  min-height: 22px;
+}
+
+.shopping-panel :is(.pantry-toggle, summary, .pantry-chip button) {
+  min-height: 40px;
+}
+
+.shopping-panel .shopping-row summary {
+  align-content: center;
+}
+
+.shopping-panel .shopping-foot > .primary + .primary {
+  background: #fff;
+  border: 1px solid #d8cfbf;
+  color: #695e50;
+  box-shadow: none;
+}
+
+.shopping-panel .shopping-foot > .primary + .primary:hover {
+  background: #f8f4ed;
+}
+
+.onboarding-overlay .modal.onboarding-modal {
+  height: min(88vh, 680px);
+  height: min(88dvh, 680px);
+}
+
+.onboarding-modal > .wizard-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.onboarding-modal > .wizard-actions {
+  margin-top: auto;
+  flex-shrink: 0;
+}
+
+.modal.onboarding-modal label:has(input[type="checkbox"]) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+
+.modal.onboarding-modal label input[type="checkbox"] {
+  flex: 0 0 46px;
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  box-sizing: border-box;
+}
+
+.modal.onboarding-modal .wizard-options input:checked::before {
+  transform: translateX(20px);
+}
+
+@media (max-width: 767px) {
+  .kj-footprints .keepsake-hero > .craft-illus-wrap {
+    display: none;
+  }
+
+  .kj-footprints .kj-calendar-card {
+    padding-inline: 8px;
+    overflow-x: auto;
+  }
+
+  .kj-footprints :is(.kj-cal-grid, .kj-cal-weekdays) {
+    grid-template-columns: repeat(7, minmax(44px, 1fr));
+    gap: 2px;
+  }
+
+  .kj-footprints button.kj-cal-cell {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .modal.account-panel .nickname-line {
+    flex-wrap: wrap;
+  }
+
+  .modal.account-panel .nickname-line > :is(label, .primary) {
+    flex: 0 0 100%;
+    width: 100%;
+  }
+
+  .auth-screen.auth-screen {
+    padding-top: 24px;
+    align-items: start;
+  }
+
+  .auth-screen .auth-card {
+    padding-top: 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  .modal.onboarding-modal .wizard-actions {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .modal.onboarding-modal .wizard-actions > button {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding-inline: 8px;
+  }
+}
+
+@media (min-width: 768px) {
+  .kj-footprints .keepsake-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 160px);
+  }
+
+  .kj-footprints .keepsake-hero > .craft-illus-wrap {
+    max-width: 160px;
+  }
+
+  .kj-footprints .kj-calendar-layout {
+    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .kj-footprints .kj-cal-head {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .kj.kj-search-page :is(.kj-match-grid, .fridge-food-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .shopping-panel {
+    width: 100%;
+    max-width: 860px;
+    margin-inline: auto;
+    box-sizing: border-box;
+  }
+
+  .modal:is(.account-panel, .account-modal) {
+    width: min(820px, calc(100vw - 64px));
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: 24px;
+  }
+
+  .modal:is(.account-panel, .account-modal) > :is(.account-head, .account-tabs, .account-block:only-of-type) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1440px) {
+  .kj.kj-search-page :is(.fridge-filters, .fridge-food-grid, .kj-match-grid) {
+    width: 100%;
+    max-width: var(--content-max);
+    margin-inline: auto;
+  }
+}
