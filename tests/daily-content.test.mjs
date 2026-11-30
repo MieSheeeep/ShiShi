@@ -1,6 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { shanghaiDate, selectEdition, publishedEditions, editionDraft, editions, dailyEditionFor, diaryFor, allCuratedEditions } from '../frontend/src/dailyContent.js'
+
+test('every daily rotation dish includes a bundled image and descriptive alt text', () => {
+  for (const edition of allCuratedEditions(editions)) {
+    assert.match(edition.image || '', /^\/editorial\/[a-z0-9-]+\.(png|webp)$/u, edition.name)
+    assert.ok(edition.imageAlt?.includes(edition.name), edition.name)
+    assert.ok(existsSync(new URL('../frontend/public' + edition.image, import.meta.url)), edition.name)
+  }
+})
 
 test('daily selection follows Shanghai midnight rather than UTC',()=>{
   assert.equal(shanghaiDate(new Date('2026-11-09T15:59:00Z')),'2026-11-09')

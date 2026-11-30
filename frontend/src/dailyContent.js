@@ -37,6 +37,7 @@ export const editions=[
   },
   {
     date:'2026-11-09',issue:'002',name:'香菇白菜炖豆腐',emoji:'🍲',theme:'初冬 · 一锅家常',
+    image:'/editorial/mushroom-tofu.webp',imageAlt:'香菇白菜炖豆腐，陶锅中盛着白菜、香菇和豆腐块',
     diary:winterDiary('把初冬，炖进日常','天色收得早，晚饭也想做得暖一些。白菜、香菇和豆腐在锅里相聚，等一阵热气升起，厨房就有了家的气息。寻常的一锅，值得慢慢吃。'),
     headline:'一锅热气，就是晚饭。',intro:'白菜的清甜、香菇的鲜香，都留在这一锅里。',
     reason:'白菜、鲜香菇与豆腐同锅炖煮，材料容易准备。忙碌的工作日，可以把操作交给小火慢炖。',
@@ -49,6 +50,7 @@ export const editions=[
   },
   {
     date:'2026-11-08',issue:'001',name:'番茄鸡蛋汤面',emoji:'🍜',theme:'初冬 · 一人食',
+    image:'/editorial/tomato-egg-noodles.webp',imageAlt:'番茄鸡蛋汤面，配有番茄块、炒鸡蛋和小青菜',
     diary:winterDiary('一碗热面，记下冬的开篇','立冬之后，给自己留一碗热面的时间。番茄煮出汤色，青菜添上一抹绿。不必等人齐，也不必等周末，一个人的晚饭同样值得认真。'),
     headline:'一个人，也认真开饭。',intro:'番茄炒出汁，鸡蛋煎出香。把寻常食材，做成一碗热面。',
     reason:'一份面、一枚鸡蛋，加上番茄和青菜。把几种食材安排在同一锅里，收拾起来也轻松。',
@@ -64,6 +66,7 @@ export const editions=[
 const ROTATION_EDITIONS=[
   {
     name:'萝卜排骨汤',emoji:'🍲',theme:'家常 · 慢煮汤水',
+    image:'/editorial/radish-rib-soup.webp',imageAlt:'萝卜排骨汤，清汤里盛着白萝卜和带骨排骨',
     headline:'慢煨一锅萝卜汤。',intro:'白萝卜煮到透亮，清甜就留在汤里。',
     reason:'排骨先煮，萝卜后放。分两次下锅，排骨有时间煮软，萝卜也能保持完整。',
     minutes:'70',servings:'2人份',tools:'汤锅',tags:['家常菜','汤羹'],
@@ -75,6 +78,7 @@ const ROTATION_EDITIONS=[
   },
   {
     name:'清炒荷兰豆',emoji:'🫛',theme:'家常 · 快手小炒',
+    image:'/editorial/snow-peas.webp',imageAlt:'清炒荷兰豆，绿豆荚上点缀少量蒜末',
     headline:'给晚饭添一盘脆绿。',intro:'荷兰豆掐去老筋，加一点蒜末炒香。',
     reason:'备菜时把两侧的筋撕干净，豆荚煮熟后仍有脆嫩的口感。',
     minutes:'15',servings:'2人份',tools:'炒锅',tags:['快手菜','家常菜'],
@@ -86,6 +90,7 @@ const ROTATION_EDITIONS=[
   },
   {
     name:'鸡蛋羹',emoji:'🥚',theme:'家常 · 小火蒸菜',
+    image:'/editorial/steamed-egg.webp',imageAlt:'鸡蛋羹，浅陶碗里的嫩黄蛋羹配少量生抽和葱花',
     headline:'蒸一碗嫩滑的蛋羹。',intro:'两枚鸡蛋加温水调匀，一盏茶的工夫就能端上桌。',
     reason:'蛋液过筛去掉大泡，蒸时给碗盖个耐热小盘，表面更容易蒸得平整。',
     minutes:'20',servings:'2人份',tools:'蒸锅',tags:['家常菜','蒸菜'],
@@ -97,6 +102,7 @@ const ROTATION_EDITIONS=[
   },
   {
     name:'葱油拌面',emoji:'🍜',theme:'家常 · 一人食',
+    image:'/editorial/scallion-noodles.webp',imageAlt:'葱油拌面，酱色面条上铺着煎香的葱段',
     headline:'把葱香拌进一碗面。',intro:'小葱用小火煎香，拌进刚出锅的面条。',
     reason:'葱白先下锅，葱绿稍后放，两部分都能煎出香气。拌面汁用少量煮面水调开，更容易拌匀。',
     minutes:'20',servings:'1人份',tools:'煮锅、炒锅',tags:['一人食','面食'],

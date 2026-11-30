@@ -1,12 +1,13 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ArrowUpRight, Plus, ChevronLeft, ChevronRight, CalendarDays, BookMarked, History, Sparkles, Search, X } from 'lucide-vue-next'
+import { ArrowUpRight, Plus, ChevronLeft, ChevronRight, CalendarDays, BookMarked, History, Search, X } from 'lucide-vue-next'
 import { effectiveDishes, recordPhoto, buildCalendarMonth } from '../cookingJournal.js'
 import { MEAL_SLOTS, MEAL_LABELS, defaultMealSlot } from '../mealSlots.js'
 import { renderMonthlyPoster } from '../monthlyPoster.js'
 import { notify } from '../toast'
 import CookingRecordDetail from './CookingRecordDetail.vue'
 import KeepsakeHero from './KeepsakeHero.vue'
+import KeepsakeStillLife from './KeepsakeStillLife.vue'
 import KitchenArtwork from './KitchenArtwork.vue'
 import { formatStampDate } from '../keepsakeNarrative.js'
 
@@ -58,6 +59,9 @@ const filteredRepertoire = computed(() => {
 })
 
 const allPhotos = record => effectiveDishes(record).flatMap(d => d.photos || [])
+const monthPhotos = computed(() => monthRecords.value.flatMap(record =>
+  effectiveDishes(record).flatMap(dish => (dish.photos || []).map(url => ({ url, name: dish.snapshot.name })))
+).filter((photo, index, photos) => photos.findIndex(item => item.url === photo.url) === index))
 
 const pickerList = computed(() => {
   const keyword = pickerQuery.value.trim()
@@ -264,6 +268,7 @@ function onDetailClosed() {
     <p v-if="localError || journal.error" class="kj-error" role="alert">{{ localError || journal.error }}</p>
 
     <KeepsakeHero
+      :photos="monthLoading ? [] : monthPhotos"
       :meals="journal.summary.meals"
       :dishes="journal.summary.dishes"
       :cooked-days="calendar.cookedDays"
@@ -341,6 +346,7 @@ function onDetailClosed() {
             <h4 class="kj-slot-head">{{ group.label }}<span class="kj-muted">{{ group.records.length }} 餐</span></h4>
             <article v-for="record in group.records" :key="record.id" class="kj-card kj-meal-card">
             <img v-if="recordPhoto(record)" class="kj-meal-cover" :src="recordPhoto(record)" :alt="effectiveDishes(record).map(d => d.snapshot.name).join('、') + '成品照'" loading="lazy" />
+            <div v-else class="keepsake-meal-illustration"><KeepsakeStillLife /><span>这一餐，记在心里</span></div>
             <div v-if="allPhotos(record).length > 1" class="kj-filmstrip">
               <img v-for="(url, i) in allPhotos(record).slice(1, 5)" :key="url" :src="url" :alt="`过程照${i + 1}`" loading="lazy" />
             </div>
@@ -370,7 +376,7 @@ function onDetailClosed() {
         </div>
 
         <div v-else class="kj-card kj-day-empty">
-          <Sparkles :size="22" stroke-width="1.5" />
+          <KeepsakeStillLife class="keepsake-empty-art" />
           <p class="kj-muted">这一天还没有下厨记录</p>
           <button class="kj-primary" @click="openManualFor(selectedDate)">补记这一天</button>
         </div>
@@ -569,3 +575,20 @@ function onDetailClosed() {
     <CookingRecordDetail :journal="journal" :record="detail" @close="onDetailClosed" @cook="emit('cook')" />
   </section>
 </template>
+
+<style scoped>
+.kj-calendar-layout { grid-template-columns: minmax(0, 1fr) minmax(320px, 1fr); gap: 24px; }
+.kj-calendar-card { padding: clamp(18px, 2.5vw, 30px); border-radius: 20px; }
+.kj-day-panel { background: transparent; border: 0; padding: 0; }
+.kj-day-head { padding: 12px 2px 18px; border-bottom: 1px solid #e6ddce; margin-bottom: 18px; }
+.kj-meal-card { overflow: hidden; border-radius: 18px; box-shadow: 0 8px 28px #344b3510; }
+.kj-meal-cover { height: auto; aspect-ratio: 16 / 10; border-radius: 0; }
+.kj-meal-body { padding: 20px; }
+.kj-meal-note { padding: 14px 0; color: #665d4c; line-height: 1.8; border-top: 1px solid #eee6d8; }
+.keepsake-meal-illustration { position: relative; display: grid; place-items: center; padding: 10px; background: #eee2cb; }
+.keepsake-meal-illustration svg { width: 100%; height: 170px; }
+.keepsake-meal-illustration span { color: #77654e; font-size: 12px; padding-bottom: 8px; }
+.kj-day-empty { padding: 24px; border-radius: 20px; background: #f5eedf; border: 1px dashed #d8c8aa; }
+.keepsake-empty-art { width: min(100%, 280px); height: auto; }
+@media (max-width: 850px) { .kj-calendar-layout { grid-template-columns: minmax(0, 1fr); } }
+</style>

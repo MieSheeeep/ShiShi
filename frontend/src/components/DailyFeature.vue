@@ -59,6 +59,7 @@ onBeforeUnmount(() => {
 <template>
   <div v-if="current" class="daily-slit" :data-tour="$attrs['data-tour']" role="region" aria-label="今日节气与推荐">
     <button ref="viewButton" type="button" class="daily-slit-main" @click="showEdition(current)">
+      <img v-if="current.image" class="daily-slit-photo" :src="current.image" :alt="current.imageAlt" />
       <span class="daily-slit-label">每日精选</span>
       <span class="daily-slit-badge">{{ diary?.term || (isToday ? '今日' : '精选') }}</span>
       <span class="daily-slit-title">{{ current.name }} · {{ current.headline }}</span>
@@ -107,6 +108,7 @@ onBeforeUnmount(() => {
             <h2 id="archive-title">往期精选</h2>
             <p class="muted">挑一道合心意的，收进自己的菜谱库。</p>
             <button v-for="edition in history" :key="edition.date + '-' + edition.name" class="edition-archive-row" @click="showEdition(edition)">
+              <img v-if="edition.image" class="archive-photo" :src="edition.image" :alt="edition.imageAlt" loading="lazy" />
               <span v-if="edition.date" class="archive-day"><strong>{{ dateNumber(edition.date) }}</strong><small>{{ dateMonth(edition.date) }}</small></span>
               <span v-else class="archive-day" aria-hidden="true"><strong>{{ edition.emoji }}</strong></span>
               <span class="archive-info"><small>{{ edition.theme }}</small><strong>{{ edition.name }}</strong><span>{{ edition.headline }}</span></span>
@@ -119,3 +121,15 @@ onBeforeUnmount(() => {
     </Transition>
   </Teleport>
 </template>
+
+<style scoped>
+.daily-slit-photo { width: 58px; height: 44px; flex: none; object-fit: cover; border-radius: 8px; }
+.archive-photo { width: 110px; height: 86px; flex: none; object-fit: cover; border-radius: 12px; }
+@media (max-width: 600px) {
+  .archive-photo { width: 76px; height: 76px; }
+  .edition-archive-row { flex-wrap: wrap; gap: 12px; }
+  .archive-info { flex: 1; min-width: 140px; }
+  .archive-day { order: 3; width: 100%; display: flex; align-items: baseline; gap: 8px; }
+  .daily-slit-main { flex-wrap: wrap; }
+}
+</style>
