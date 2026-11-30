@@ -187,7 +187,8 @@
     padding-inline: var(--sp-4);
   }
 
-  .layout .content {
+  .layout > main .content,
+  .layout > main .content:has(.kj-workspace > .kj-chapters) {
     max-width: var(--content-max);
     padding: 28px 32px 48px;
   }
@@ -424,7 +425,10 @@ html {
   scrollbar-gutter: stable;
 }
 
-main,
+main {
+  min-width: 0;
+}
+
 .kitchen-page,
 .fridge-page,
 .fridge-shell,
@@ -433,15 +437,21 @@ main,
 .kj-footprints,
 .kj-repertoire-view {
   width: 100%;
+  max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
 }
 
 /* Prevent jarring whole-card shrink on click */
-.recipe-card:active,
-.kj-card:active,
-.starter-card:active {
-  transform: none !important;
+:is(.recipe-card, .kj-card, .starter-card, .add-card):not(:disabled):active {
+  transform: none;
+  transition-duration: 0s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.sidebar-toggle-btn, .select-recipe, .mobile-avatar):not(:disabled):not([aria-disabled="true"]):active {
+    transform: scale(.98);
+  }
 }
 
 .topbar-left {
@@ -451,7 +461,7 @@ main,
 }
 
 .sidebar-toggle-btn {
-  display: inline-grid;
+  display: none;
   place-items: center;
   width: 34px;
   height: 34px;
@@ -469,8 +479,22 @@ main,
 }
 
 @media (min-width: 1024px) {
+  .layout { --sidebar-transition: 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+  .sidebar-brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .sidebar-brand-row .brand { min-width: 0; overflow: hidden; }
+  .sidebar-brand-row .brand-symbol { flex: none; }
+  .sidebar-toggle-btn { display: inline-grid; }
+  .sidebar-brand-row .sidebar-toggle-btn { color: inherit; }
+  .sidebar-brand-row .sidebar-toggle-btn:hover { background: #ffffff16; }
+
   .sidebar {
-    transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), padding 220ms cubic-bezier(0.22, 1, 0.36, 1);
     overflow: visible;
   }
 
@@ -494,17 +518,23 @@ main,
     z-index: 2;
   }
 
-  main {
-    transition: margin-left 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  @media (prefers-reduced-motion: no-preference) {
+    .layout .sidebar { transition: width var(--sidebar-transition), padding-inline var(--sidebar-transition); }
+    .layout > main { transition: margin-left var(--sidebar-transition); }
+    .layout :is(.selection-bar, .selection-preview, .bar-tab) {
+      transition: left var(--sidebar-transition), max-width var(--sidebar-transition);
+    }
+    .layout .selection-bar:is(.bar-collapse-enter-active, .bar-collapse-leave-active) {
+      transition: opacity .18s ease, transform .18s ease, left var(--sidebar-transition), max-width var(--sidebar-transition);
+    }
   }
 
   .layout.sidebar-collapsed {
-    --sidebar-width: 72px;
+    --sidebar-width: 68px;
   }
 
   .layout.sidebar-collapsed .sidebar {
-    width: 72px;
-    padding: 24px 10px 18px;
+    padding-inline: 10px;
     align-items: center;
   }
 
@@ -517,6 +547,8 @@ main,
     justify-content: center;
   }
 
+  .layout.sidebar-collapsed .sidebar .sidebar-toggle-btn,
+  .layout.sidebar-collapsed .sidebar .sidebar-note,
   .layout.sidebar-collapsed .sidebar .brand-text,
   .layout.sidebar-collapsed .sidebar .sidebar-label,
   .layout.sidebar-collapsed .sidebar nav .nav-label,
