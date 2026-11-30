@@ -4,7 +4,16 @@ export function moveItem(rows,index,delta){
   const [item]=rows.splice(index,1);rows.splice(target,0,item)
 }
 export function attachImage(step,url){if(!step.images.includes(url))step.images.push(url)}
-export const newId=()=>crypto.randomUUID()
+export function newId() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+
+  // getRandomValues is also available when the site is served over HTTP.
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
+}
 export const newStep=()=>({id:newId(),text:'',images:[]})
 export const newIngredient=()=>({id:newId(),name:'',amount:'',kind:'食材'})
 export function blankRecipe(){return {schema_version:2,name:'',emoji:'🍲',cover:'',source:{platform:'manual',url:'',author:'',original_text:'',original_images:[]},minutes:'',servings:'',tags:[],notes:'',images:[],ingredients:[newIngredient()],steps:[newStep()]}}

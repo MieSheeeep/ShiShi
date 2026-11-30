@@ -6,7 +6,7 @@ export const PAGE_GUIDES = {
     subtitle: '把散落各处的好做法收进自己的小厨房。',
     tips: [
       '点右上角「导入食谱」可粘贴豆果/小红书链接、按菜名搜索或让 AI 生成草稿，也能随时手写录入。',
-      '勾选想做的几道菜，底部会浮出菜单栏，一键确认菜单或生成采购清单。',
+      '如需批量选菜和采购，可在设置中开启默认关闭的「菜单与采购」栏目。',
       '还没有菜谱时，点「挑几道新手推荐菜」就能按口味自选起步。',
     ],
   },
@@ -54,12 +54,11 @@ export const PAGE_GUIDES = {
 
 export const SPOTLIGHT_STEPS = {
   recipes: [
-    { selector: '[data-tour="command-hero"]', title: '今日掌勺台', body: '查看当前段位和累计餐次，也能从这里导入食谱、继续掌勺或进入厨房闯关。' },
+    { selector: '[data-tour="command-hero"]', title: '管理我的食谱', body: '从这里导入或手写食谱，进入管理模式整理已收藏的菜。' },
     { selector: '[data-tour="import-btn"]', title: '收录好菜谱', body: '粘贴豆果或小红书链接、按菜名搜索，或让 AI 生成食谱草稿。想记下自己的做法，也可以手写录入。' },
-    { selector: '[data-tour="tonight-btn"]', title: '今晚吃什么？', body: '拿不定主意时，从收藏里随机翻出一道菜。' },
     { selector: '[data-tour="daily-strip"]', title: '每日节气精选', body: '点开精选阅读餐桌小记，喜欢的做法可以一键收藏到食谱库。' },
     { selector: '[data-tour="recipe-search"]', title: '快速检索与分类', body: '按菜名或食材搜索，用下方的四季和其他标签筛选。标签可在筛选栏右侧管理。' },
-    { selector: '[data-tour="recipe-grid"]', title: '选菜或直接开火', body: '点食谱卡片上的「＋」加入今日菜单，或点「开火」直接开始下厨。' },
+    { selector: '[data-tour="recipe-grid"]', title: '查看做法或直接开火', body: '点卡片查看做法，点「开火」开始下厨。开启菜单与采购后，也可以批量选菜。' },
   ],
   pantry: [
     { selector: '[data-tour="fridge-tabs"]', title: '切换找菜与库存', body: '用这里的按钮在「按食材搜菜」与「常备食材库」之间切换。' },

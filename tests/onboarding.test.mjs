@@ -18,7 +18,7 @@ const defaults = { welcomeDone: false, seenPages: [], guidesMuted: false }
 
 test('spotlight steps cover every guide page and target distinct tour anchors', () => {
   const expected = {
-    recipes: ['command-hero', 'import-btn', 'tonight-btn', 'daily-strip', 'recipe-search', 'recipe-grid'],
+    recipes: ['command-hero', 'import-btn', 'daily-strip', 'recipe-search', 'recipe-grid'],
     pantry: ['fridge-tabs', 'fridge-add', 'fridge-quick', 'fridge-ai'],
     today: ['quest-rank', 'quest-blindbox', 'quest-stage', 'quest-start'],
     records: ['keepsake-hero', 'record-tabs', 'record-calendar', 'record-add'],
@@ -36,12 +36,12 @@ test('spotlight steps cover every guide page and target distinct tour anchors', 
       selectors.add(selector)
     }
   }
-  assert.equal(selectors.size, 24)
+  assert.equal(selectors.size, 23)
 })
 
 test('spotlight anchors are declared in their page templates', () => {
   const pageTemplates = {
-    recipes: ['App.vue', 'components/KitchenCommandHero.vue'],
+    recipes: ['App.vue'],
     pantry: ['components/FridgeManager.vue'],
     today: ['components/CookingWorkspace.vue'],
     records: ['components/KeepsakeHero.vue', 'components/KitchenFootprints.vue'],

@@ -7,6 +7,8 @@ import { inventorySettings } from '../fridgeState'
 import KitchenArtwork from './KitchenArtwork.vue'
 
 const props = defineProps({
+  accountId: { type: Number, default: null },
+  selectionEnabled: { type: Boolean, default: true },
   selected: { type: Array, default: () => [] },
   initialView: { type: String, default: 'fuzzy' },
   recipes: { type: Array, default: () => [] }
@@ -31,6 +33,17 @@ const aiError = ref('')
 const aiFromCache = ref(false)
 const aiNoKey = ref(false)
 const aiPreferences = ref([])
+const customPreference = ref('')
+function loadCustomPreferences() {
+  try {
+    const rows = JSON.parse(localStorage.getItem('shishi-search-preferences:' + props.accountId) || '[]')
+    return Array.isArray(rows) ? [...new Set(rows.filter(value => typeof value === 'string' && value.trim() && value.length <= 40))] : []
+  } catch { return [] }
+}
+const customPreferences = ref(loadCustomPreferences())
+watch(customPreferences, rows => {
+  try { localStorage.setItem('shishi-search-preferences:' + props.accountId, JSON.stringify(rows)) } catch {}
+}, { deep: true })
 const preferenceChips = ['15分钟快手', '清淡减脂', '下饭硬菜', '一人食', '不辣']
 const generatingName = ref('')
 
@@ -83,8 +96,21 @@ function togglePreference(chip) {
   const list = [...aiPreferences.value]
   const idx = list.indexOf(chip)
   if (idx >= 0) list.splice(idx, 1)
-  else list.push(chip)
+  else if (list.length < 8) list.push(chip)
   aiPreferences.value = list
+}
+
+function addPreference() {
+  const value = customPreference.value.trim()
+  if (!value || aiPreferences.value.length >= 8) return
+  if (!preferenceChips.includes(value) && !customPreferences.value.includes(value)) customPreferences.value.push(value)
+  if (!aiPreferences.value.includes(value)) aiPreferences.value.push(value)
+  customPreference.value = ''
+}
+
+function removePreference(value) {
+  customPreferences.value = customPreferences.value.filter(item => item !== value)
+  aiPreferences.value = aiPreferences.value.filter(item => item !== value)
 }
 
 function fillFromFridge() {
@@ -277,11 +303,22 @@ onBeforeUnmount(() => { clearTimeout(matchTimer); document.removeEventListener('
             type="button"
             :class="['rs-pref-chip', { 'is-on': aiPreferences.includes(chip) }]"
             :aria-pressed="aiPreferences.includes(chip)"
+            :disabled="aiPreferences.length >= 8 && !aiPreferences.includes(chip)"
             @click="togglePreference(chip)"
           >
             {{ chip }}
           </button>
+          <span v-for="chip in customPreferences" :key="chip" class="rs-custom-chip">
+            <button type="button" :aria-pressed="aiPreferences.includes(chip)"
+            :disabled="aiPreferences.length >= 8 && !aiPreferences.includes(chip)" :class="['rs-pref-chip', { 'is-on': aiPreferences.includes(chip) }]" @click="togglePreference(chip)">{{ chip }}</button>
+            <button type="button" :aria-label="'删除偏好' + chip" @click="removePreference(chip)"><X :size="12" /></button>
+          </span>
         </div>
+        <form class="rs-custom-preference" @submit.prevent="addPreference">
+          <input v-model="customPreference" maxlength="40" aria-label="自定义口味或场景" placeholder="例如：少油、带饭、两人晚餐" />
+          <button class="kj-soft-btn" :disabled="!customPreference.trim() || aiPreferences.length >= 8"><Plus :size="14" />添加偏好</button>
+          <small>已选 {{ aiPreferences.length }}/8</small>
+        </form>
 
         <div class="kj-fuzzy-bar">
           <span class="kj-muted" v-if="tokens.length">已识别：{{ tokens.join('、') }}</span>
@@ -366,7 +403,7 @@ onBeforeUnmount(() => { clearTimeout(matchTimer); document.removeEventListener('
             </div>
             <div class="kj-match-actions">
               <button type="button" class="kj-primary" @click="emit('cook', item.id)"><Flame :size="14" /> 开始做</button>
-              <button type="button" :class="['rs-select-btn', { chosen: selected.includes(item.id) }]" @click="emit('select', item.id)">
+              <button v-if="selectionEnabled" type="button" :class="['rs-select-btn', { chosen: selected.includes(item.id) }]" @click="emit('select', item.id)">
                 <Check v-if="selected.includes(item.id)" :size="14" /> {{ selected.includes(item.id) ? '已选入' : '选入菜单' }}
               </button>
             </div>
@@ -393,6 +430,7 @@ onBeforeUnmount(() => { clearTimeout(matchTimer); document.removeEventListener('
         <div class="fridge-filters">
           <label class="search"><Search :size="16" /><input v-model="query" placeholder="搜索食材" aria-label="搜索冰箱食品" /></label>
           <select v-model="location" aria-label="按存放位置筛选"><option value="">全部位置</option><option v-for="place in locations" :key="place">{{ place }}</option></select>
+          <select v-model="category" aria-label="按食材分类筛选"><option value="">全部分类</option><option v-for="item in stock.categories" :key="item.id" :value="item.id">{{ item.name }}</option></select>
         </div>
         <div class="fridge-food-grid">
           <article v-for="item in visibleRows" :key="item.id" class="fridge-food" :class="{ 'food-used': item.status === 'used' }">
@@ -453,6 +491,28 @@ onBeforeUnmount(() => { clearTimeout(matchTimer); document.removeEventListener('
 </template>
 
 <style>
+.kj-search-page .fridge-filters .search { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 0 12px; height: 44px; }
+.kj-search-page .fridge-filters .search input { border: 0; background: transparent; padding: 0; min-width: 0; box-shadow: none; height: 42px; }
+.kj-search-page .fridge-filters { align-items: center; }
+.kj-search-page .fridge-food h3 { font-size: 20px; color: var(--green); margin: 0; }
+.kj-search-page .fridge-food-top { margin-bottom: 10px; }
+.kj-search-page .fridge-food { padding: 16px; }
+.kj-search-page .fridge-quantity { margin: 8px 0 12px; }
+.rs-custom-preference { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.rs-custom-preference input { flex: 1 1 200px; min-width: 0; }
+.rs-custom-preference small { color: var(--muted); font-size: 11px; }
+.rs-custom-chip { display: inline-flex; align-items: center; gap: 3px; }
+.rs-custom-chip > button:last-child { display: grid; place-items: center; width: 28px; height: 32px; color: var(--muted); }
+@media (max-width: 650px) {
+  .kj-search-page .fridge-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kj-search-page .fridge-filters .search { grid-column: 1 / -1; min-width: 0; width: auto; }
+  .kj-search-page .fridge-filters select { width: 100%; max-width: none; min-width: 0; }
+  .kj-search-page .fridge-food { position: relative; padding: 14px; display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; }
+  .kj-search-page .fridge-food-top { grid-column: 1 / -1; margin-bottom: 2px; }
+  .kj-search-page .fridge-quantity { margin: 0; align-self: center; }
+  .kj-search-page .fridge-food-actions, .kj-search-page .fridge-confirm { grid-column: 1 / -1; }
+  .kj-search-page .fridge-food-grid { gap: 10px; }
+}
 .rs-pref-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .rs-pref-label { font-size: 11px; color: var(--muted); letter-spacing: .08em; }
 .rs-pref-chip { border: 1px solid var(--border); background: #fff; color: #6b7565; border-radius: 999px; padding: 6px 12px; font-size: 12px; line-height: 1.2; transition: background .15s ease, border-color .15s ease, transform .1s ease; }

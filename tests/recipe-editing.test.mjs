@@ -1,6 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { moveItem, attachImage } from '../frontend/src/recipeEditing.js'
+import { moveItem, attachImage, blankRecipe } from '../frontend/src/recipeEditing.js'
+
+test('manual recipes receive unique stable row ids when randomUUID is unavailable on HTTP', context => {
+  Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true })
+  context.after(() => { delete crypto.randomUUID })
+  const recipe = blankRecipe()
+  const ids = [recipe.ingredients[0].id, recipe.steps[0].id]
+  assert.notEqual(ids[0], ids[1])
+  for (const id of ids) assert.match(id, /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/)
+})
 
 test('moving a step keeps its stable identity and pictures attached',()=>{
   const rows=[{id:'one',text:'first',images:['/a.jpg']},{id:'two',text:'second',images:[]}]

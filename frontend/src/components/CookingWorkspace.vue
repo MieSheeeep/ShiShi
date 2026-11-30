@@ -17,7 +17,10 @@ const emit = defineEmits(['browse', 'pantry', 'recorded', 'records', 'start-reci
 
 const manual = ref('')
 const questScreen = ref('hub')
+const questHubTab = ref('continue')
+const chapterIndex = ref(0)
 const finishing = ref(false)
+const cookingStarted = ref(false)
 const abandonConfirm = ref(false)
 const viewMode = ref('card')
 const activeDishIdx = ref(0)
@@ -64,6 +67,7 @@ const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai'
 const chapterMap = computed(() => buildChapterMap(props.journal.summary, props.recipes))
 const questView = computed(() => buildQuestView(props.journal.quest, props.journal.summary, props.recipes))
 const questChapters = computed(() => questView.value.chapters)
+const visibleQuestChapters = computed(() => questChapters.value.slice(chapterIndex.value, chapterIndex.value + 1))
 const questStages = computed(() => allStages(questView.value))
 const rank = computed(() => questView.value.rank)
 const rankProgress = computed(() => rank.value?.progress || 0)
@@ -111,7 +115,7 @@ const cookingProgress = computed(() => {
 })
 const cookingPhase = computed(() => {
   if (finishing.value) return 2
-  if (cookingProgress.value.completed || activeStepIdx.value || preparedCount.value === activeIngredients.value.length) return 1
+  if (cookingStarted.value) return 1
   return 0
 })
 const cookingPhases = ['① 备料核对', '② 沉浸掌勺', '③ 出锅封存']
@@ -195,6 +199,7 @@ watch(() => [props.journal.accountId, props.mode === 'stove' ? draft.value?.id :
   priorNotes.value = {}
   activeDishIdx.value = 0
   activeStepIdx.value = 0
+  cookingStarted.value = Boolean(session?.dishes.some(dish => dish.completed_steps.length))
   preparedIngredients.value.clear()
   artworkCue.value = ''
   stopCountdown()
@@ -606,8 +611,12 @@ const stageGoals = dish => starGoalsForDish(dish)
     <template v-else-if="mode === 'quest'">
       <!-- HUB VIEW: Continue Quest Spotlight + Blind Box + Manual Log -->
       <template v-if="questScreen === 'hub'">
+        <div class="kj-quest-hub-tabs" role="group" aria-label="闯关内容">
+          <button :aria-pressed="questHubTab === 'continue'" @click="questHubTab = 'continue'">继续闯关</button>
+          <button :aria-pressed="questHubTab === 'daily'" @click="questHubTab = 'daily'">今日挑战与自由掌勺</button>
+        </div>
         <!-- Continue Quest Card (Active Draft OR Next Stage Details) -->
-        <section v-if="resumableDraft" class="kj-card kj-continue-card is-resuming" data-tour="quest-stage">
+        <section v-if="questHubTab === 'continue' && resumableDraft" class="kj-card kj-continue-card is-resuming" data-tour="quest-stage">
           <div class="kj-continue-copy">
             <span class="kj-tag">灶台进行中 · 未收尾</span>
             <h2>{{ draftDishNames(resumableDraft) }}</h2>
@@ -628,7 +637,7 @@ const stageGoals = dish => starGoalsForDish(dish)
           </div>
         </section>
 
-        <section v-else-if="nextQuest" class="kj-card kj-continue-card" data-tour="quest-stage">
+        <section v-else-if="questHubTab === 'continue' && nextQuest" class="kj-card kj-continue-card" data-tour="quest-stage">
           <div class="kj-continue-media">
             <img v-if="nextQuest.stage.cover" :src="nextQuest.stage.cover" :alt="nextQuest.stage.name" loading="lazy" />
             <span v-else class="kj-continue-emoji">{{ nextQuest.stage.emoji }}</span>
@@ -658,7 +667,7 @@ const stageGoals = dish => starGoalsForDish(dish)
         </section>
 
         <!-- Secondary Row: Blind Box + Quick Manual Log -->
-        <div class="kj-hub-extras">
+        <div v-if="questHubTab === 'daily'" class="kj-hub-extras">
           <section class="kj-card kj-blindbox" data-tour="quest-blindbox">
             <div class="kj-spread">
               <div>
@@ -698,7 +707,10 @@ const stageGoals = dish => starGoalsForDish(dish)
 
       <!-- MAP VIEW: Dedicated Full Chapters & Stages Page -->
       <div v-else class="kj-chapters">
-        <section v-for="chapter in questChapters" :key="chapter.id" :class="['kj-chapter', { 'is-locked': chapter.unlocked === false }]">
+        <div class="kj-quest-hub-tabs" role="group" aria-label="选择闯关章节">
+          <button v-for="(chapter, index) in questChapters" :key="chapter.id" :aria-pressed="chapterIndex === index" @click="chapterIndex = index">第 {{ chapter.number }} 章 · {{ chapter.title }}</button>
+        </div>
+        <section v-for="chapter in visibleQuestChapters" :key="chapter.id" :class="['kj-chapter', { 'is-locked': chapter.unlocked === false }]">
           <div class="kj-chapter-head">
             <div>
               <span class="kj-chapter-num">第 {{ chapter.number }} 章</span>
@@ -791,14 +803,14 @@ const stageGoals = dish => starGoalsForDish(dish)
           <strong>{{ activeDish?.snapshot?.name || '正在做菜' }}</strong>
           <small aria-live="polite"><Clock :size="12" /> {{ formatElapsed(elapsed) }} · {{ journal.uploading ? '照片上传中…' : journal.saving ? '保存中…' : '自动保存' }}</small>
         </div>
-        <div class="kj-cook-switch" v-if="!finishing">
+        <div class="kj-cook-switch" v-if="!finishing && cookingStarted">
           <button type="button" :class="['kj-mode-btn', { 'is-active': viewMode === 'card' }]" @click="viewMode = 'card'"><Layers :size="14" /> 卡片</button>
           <button type="button" :class="['kj-mode-btn', { 'is-active': viewMode === 'list' }]" @click="viewMode = 'list'"><List :size="14" /> 全览</button>
         </div>
         <div class="kj-topbar-actions">
           <button v-if="!finishing" type="button" class="kj-quiet-danger" @click="abandonConfirm = true">放弃</button>
-          <button v-if="!finishing" type="button" class="kj-primary" @click="finishing = true">出锅</button>
-          <button v-else type="button" class="kj-soft-btn" @click="finishing = false">回步骤</button>
+          <button v-if="!finishing && cookingStarted" type="button" class="kj-primary" @click="finishing = true">出锅</button>
+          <button v-else-if="finishing" type="button" class="kj-soft-btn" @click="finishing = false; cookingStarted = true">回步骤</button>
         </div>
       </header>
 
@@ -823,7 +835,7 @@ const stageGoals = dish => starGoalsForDish(dish)
         </button>
       </div>
 
-      <details v-if="!finishing && activeIngredients.length" :key="activeDish.id" class="kj-card craft-cook-prep" open>
+      <details v-if="!finishing && !cookingStarted && activeIngredients.length" :key="activeDish.id" class="kj-card craft-cook-prep" open>
         <summary>
           <strong><UtensilsCrossed :size="16" /> 备料核对</strong>
           <span>已备好 {{ preparedCount }} / {{ activeIngredients.length }} 项</span>
@@ -843,7 +855,13 @@ const stageGoals = dish => starGoalsForDish(dish)
         </ul>
       </details>
 
-      <section v-if="!finishing && activeQuestStage" class="kj-quest-banner" aria-label="本关目标">
+      <div v-if="!finishing && !cookingStarted" class="kj-prep-next">
+        <p v-if="!activeIngredients.length" class="kj-muted">这道菜没有预设食材，准备好后即可开始记录。</p>
+        <button type="button" class="kj-primary" @click="cookingStarted = true">开始烹饪 <ArrowRight :size="16" /></button>
+        <small class="kj-muted">可按实际情况核对食材，无需全部勾选。</small>
+      </div>
+      <button v-if="!finishing && cookingStarted" type="button" class="kj-link" @click="cookingStarted = false">查看备料清单</button>
+      <section v-if="!finishing && cookingStarted && activeQuestStage" class="kj-quest-banner" aria-label="本关目标">
         <div class="kj-spread">
           <span class="kj-tag">{{ activeQuestStage.emoji }} {{ activeQuestStage.chapter_title }} · {{ activeQuestStage.name }}</span>
           <span class="kj-stage-stars">
@@ -861,7 +879,7 @@ const stageGoals = dish => starGoalsForDish(dish)
       </section>
 
       <!-- Step-by-step Card Mode -->
-      <template v-if="!finishing && viewMode === 'card' && activeDish">
+      <template v-if="!finishing && cookingStarted && viewMode === 'card' && activeDish">
         <aside v-if="priorNotes[activeDish.id]" class="kj-prior-note">
           <small>上次给自己的提醒 ({{ priorNotes[activeDish.id].record.cooked_on }})</small>
           <p>{{ priorNotes[activeDish.id].dish.note || '上次没有写心得，这次可以顺手记一句。' }}</p>
@@ -922,7 +940,7 @@ const stageGoals = dish => starGoalsForDish(dish)
       </template>
 
       <!-- List Overview Mode -->
-      <template v-else-if="!finishing && viewMode === 'list'">
+      <template v-else-if="!finishing && cookingStarted && viewMode === 'list'">
         <div class="kj-cook-main">
           <article v-for="dish in draft.dishes" :key="dish.id" class="kj-card">
             <div class="kj-spread">
@@ -959,7 +977,7 @@ const stageGoals = dish => starGoalsForDish(dish)
       </template>
 
       <!-- Finish & Final Dish Photo -->
-      <div v-else class="kj-finish">
+      <div v-else-if="finishing" class="kj-finish">
         <div class="kj-card kj-session-head">
           <div class="kj-form-row">
             <label>日期<input type="date" :max="today" :value="draft.cooked_on" @change="patch({ cooked_on: $event.target.value })" /></label>

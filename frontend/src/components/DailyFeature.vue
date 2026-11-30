@@ -57,12 +57,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="current" class="daily-slit" :data-tour="$attrs['data-tour']" role="region" aria-label="今日节气与推荐">
+  <div v-if="current" class="daily-slit daily-feature-card" :data-tour="$attrs['data-tour']" role="region" aria-label="今日节气与推荐">
     <button ref="viewButton" type="button" class="daily-slit-main" @click="showEdition(current)">
       <img v-if="current.image" class="daily-slit-photo" :src="current.image" :alt="current.imageAlt" />
       <span class="daily-slit-label">每日精选</span>
       <span class="daily-slit-badge">{{ diary?.term || (isToday ? '今日' : '精选') }}</span>
-      <span class="daily-slit-title">{{ current.name }} · {{ current.headline }}</span>
+      <span class="daily-feature-copy"><strong>{{ current.name }}</strong><span>{{ current.headline }}</span><small>{{ current.minutes }} 分钟 · {{ current.servings }}</small></span>
       <span class="daily-slit-go">查看<ChevronRight :size="15" /></span>
     </button>
     <button ref="archiveButton" type="button" class="daily-slit-archive" aria-label="往期精选" title="往期精选" @click="showArchive">
@@ -124,8 +124,23 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .daily-slit-photo { width: 58px; height: 44px; flex: none; object-fit: cover; border-radius: 8px; }
+.daily-feature-card { position: relative; display: block; padding: 0; margin-bottom: 24px; min-height: 220px; border-radius: 20px; overflow: hidden; background: #f1e7d5; }
+.daily-feature-card .daily-slit-main { display: grid; grid-template-columns: minmax(220px, 42%) 1fr; grid-template-rows: auto auto 1fr auto; column-gap: 30px; row-gap: 10px; width: 100%; padding: 0 32px 0 0; min-height: 240px; text-align: left; white-space: normal; }
+.daily-feature-card .daily-slit-photo { grid-row: 1 / 5; width: 100%; height: 260px; border-radius: 0; }
+.daily-feature-card .daily-slit-label { padding-top: 24px; font-size: 12px; color: #845235; }
+.daily-feature-card .daily-slit-badge { justify-self: start; }
+.daily-feature-copy { display: grid; gap: 10px; align-self: start; color: #294d3e; }
+.daily-feature-copy strong { font-family: var(--font-serif, serif); font-size: clamp(24px, 3vw, 34px); }
+.daily-feature-copy > span { color: #70634f; font-size: 14px; }
+.daily-feature-copy small { color: #70634f; font-size: 12px; }
+.daily-feature-card .daily-slit-go { padding-bottom: 22px; justify-content: start; }
+.daily-feature-card .daily-slit-archive { position: absolute; right: 18px; top: 16px; width: 40px; height: 40px; border-radius: 10px; background: #fff8e9; }
 .archive-photo { width: 110px; height: 86px; flex: none; object-fit: cover; border-radius: 12px; }
 @media (max-width: 600px) {
+  .daily-feature-card .daily-slit-main { grid-template-columns: 1fr; gap: 8px; padding: 0 20px 18px; }
+  .daily-feature-card .daily-slit-photo { grid-row: auto; width: calc(100% + 40px); max-width: none; height: 180px; margin-left: -20px; }
+  .daily-feature-card .daily-slit-label { padding-top: 6px; }
+  .daily-feature-card .daily-slit-go { padding-bottom: 0; }
   .archive-photo { width: 76px; height: 76px; }
   .edition-archive-row { flex-wrap: wrap; gap: 12px; }
   .archive-info { flex: 1; min-width: 140px; }

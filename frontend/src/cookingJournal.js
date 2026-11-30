@@ -1,15 +1,6 @@
 import { defaultMealSlot } from './mealSlots.js'
 
-function createSessionClientId() {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
-
-  // getRandomValues is also available when the site is served over HTTP.
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = (bytes[6] & 0x0f) | 0x40
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
-  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
-}
+import { newId } from './recipeEditing.js'
 
 export const effectiveDishes = record => (record?.dishes || []).filter(d => ['success','practice'].includes(d.outcome))
 export const recordPhoto = record => effectiveDishes(record).flatMap(d=>d.photos || [])[0] || ''
@@ -241,7 +232,7 @@ export function createJournal(request, reactive = value=>value) {
     async getRecord(id){const e=epoch;try{const record=await request('/cooking-sessions/'+id);if(!alive(e))return null;return dirty.has(id)?cache.get(id):remember(record)}catch(error){return fail(error,e)}},
     async history(key){const e=epoch;let page=1,items=[];do{const result=await request('/cooking-sessions?'+new URLSearchParams({state:'completed',dish_key:key,page,page_size:50}));if(!alive(e))return [];items.push(...result.items);if(items.length>=result.total)break;page++}while(true);return sameDishAttempts(items,key)},
     async loadMonth(month){const e=epoch;let page=1,items=[];do{const result=await request('/cooking-sessions?'+new URLSearchParams({state:'completed',month,page,page_size:50}));if(!alive(e))return [];items.push(...result.items.map(r=>dirty.has(r.id)?cache.get(r.id):remember(r)));if(items.length>=result.total)break;page++}while(true);return items},
-    async start(input){requireEditable();if(starting)return starting;const e=epoch;const payload={...input};if(payload.meal_slot==null)payload.meal_slot=state.mealSlot;const signature=JSON.stringify(payload);if(!pendingStart||pendingStart.signature!==signature)pendingStart={signature,body:{client_id:createSessionClientId(),...payload}};const body=pendingStart.body;starting=(async()=>{try{const result=await request('/cooking-sessions','POST',body);if(!alive(e))return null;pendingStart=null;state.draft=remember(result);state.lastCompleted=null;state.feedback=null;state.error='';if(!state.drafts.some(r=>r.id===result.id))state.drafts.unshift(state.draft);return state.draft}catch(error){return fail(error,e)}finally{if(alive(e))starting=null}})();return starting},
+    async start(input){requireEditable();if(starting)return starting;const e=epoch;const payload={...input};if(payload.meal_slot==null)payload.meal_slot=state.mealSlot;const signature=JSON.stringify(payload);if(!pendingStart||pendingStart.signature!==signature)pendingStart={signature,body:{client_id:newId(),...payload}};const body=pendingStart.body;starting=(async()=>{try{const result=await request('/cooking-sessions','POST',body);if(!alive(e))return null;pendingStart=null;state.draft=remember(result);state.lastCompleted=null;state.feedback=null;state.error='';if(!state.drafts.some(r=>r.id===result.id))state.drafts.unshift(state.draft);return state.draft}catch(error){return fail(error,e)}finally{if(alive(e))starting=null}})();return starting},
     setMealSlot(id){state.mealSlot=id},
     async resume(id){requireEditable();const record=await state.getRecord(id);requireEditable();if(record?.state==='in_progress'){state.draft=record;state.lastCompleted=null}return record},
     patch(patch,id=state.draft?.id){

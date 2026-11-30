@@ -8,6 +8,8 @@ import KitchenArtwork from './KitchenArtwork.vue'
 
 const props = defineProps({
   existingNames: { type: Array, default: () => [] },
+  mealPlanEnabled: { type: Boolean, default: false },
+  menuEnabled: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close', 'completed', 'imported'])
 
@@ -41,6 +43,8 @@ const picked = ref([])
 const guidesEnabled = ref(true)
 const stockBasics = ref(false)
 const openAiSettings = ref(false)
+const mealPlanEnabled = ref(props.mealPlanEnabled)
+const menuEnabled = ref(props.menuEnabled)
 const items = ref([])
 const loading = ref(false)
 const loaded = ref(false)
@@ -129,6 +133,8 @@ async function finish() {
     if (stockBasics.value) await addBasics()
     emit('completed', {
       importedCount, guidesMuted: !guidesEnabled.value, openAiSettings: openAiSettings.value, nickname: savedNickname,
+      mealPlanEnabled: mealPlanEnabled.value,
+      menuEnabled: menuEnabled.value,
     })
     // Preserve the original starter import response for legacy listeners.
     emit('imported', { imported: importedRecipes, count: importedCount })
@@ -257,6 +263,8 @@ onBeforeUnmount(() => {
             </template>
 
             <div v-else class="wizard-options">
+              <label><span>开启每周饮食计划<small>按天安排三餐，默认关闭。以后也可在设置里开启。</small></span><input v-model="mealPlanEnabled" type="checkbox" role="switch" :disabled="saving" /></label>
+              <label><span>开启菜单与采购<small>批量选菜、确认菜单并合并采购清单，默认关闭。</small></span><input v-model="menuEnabled" type="checkbox" role="switch" :disabled="saving" /></label>
               <label><span>每到新页面开启交互式高亮引导</span><input v-model="guidesEnabled" type="checkbox" role="switch" :disabled="saving" /></label>
               <label><span>为冰箱一键备好基础调料<small>盐、食用油、生抽</small></span><input v-model="stockBasics" type="checkbox" role="switch" :disabled="saving" /></label>
               <label><span>稍后前往设置配置 AI 食谱助手</span><input v-model="openAiSettings" type="checkbox" role="switch" :disabled="saving" /></label>

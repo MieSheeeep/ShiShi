@@ -24,7 +24,15 @@ const monthLoading = ref(false)
 const selectedDate = ref(today)
 const detail = ref(null)
 const showManual = ref(false)
+const manualBusy = ref(false)
+const manualRecipe = ref(null)
+const manualNote = ref('')
+const manualOutcome = ref('success')
+const manualPhotos = ref([])
+const manualCreated = ref(null)
+const recordView = ref('calendar')
 const manualDrawer = ref(null)
+const manualPicker = ref(null)
 const manual = ref('')
 const manualDate = ref(today)
 const manualSlot = ref(defaultMealSlot())
@@ -44,9 +52,13 @@ let monthGeneration = 0
 const calendar = computed(() => buildCalendarMonth(activeMonth.value, monthRecords.value, today))
 const selectedDayCell = computed(() => calendar.value.cells.find(c => c.date === selectedDate.value) || null)
 const selectedRecords = computed(() => selectedDayCell.value?.records || [])
+const dayRecordIndex = ref(0)
+const visibleDayRecords = computed(() => selectedRecords.value.slice(dayRecordIndex.value, dayRecordIndex.value + 1))
+watch(selectedDate, () => { dayRecordIndex.value = 0 })
+watch(() => selectedRecords.value.length, count => { dayRecordIndex.value = Math.min(dayRecordIndex.value, Math.max(0, count - 1)) })
 const slotGroups = computed(() => {
-  const groups = MEAL_SLOTS.map(slot => ({ ...slot, records: selectedRecords.value.filter(r => r.meal_slot === slot.id) }))
-  const blank = selectedRecords.value.filter(r => !MEAL_LABELS[r.meal_slot])
+  const groups = MEAL_SLOTS.map(slot => ({ ...slot, records: visibleDayRecords.value.filter(r => r.meal_slot === slot.id) }))
+  const blank = visibleDayRecords.value.filter(r => !MEAL_LABELS[r.meal_slot])
   if (blank.length) groups.push({ id: '', label: '未标注', records: blank })
   return groups.filter(group => group.records.length)
 })
@@ -112,9 +124,10 @@ function goThisMonth() {
 async function openManualFor(date = today) {
   manualDate.value = date || today
   manualSlot.value = defaultMealSlot()
+  localError.value = ''
   showManual.value = true
   await nextTick()
-  manualDrawer.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  document.getElementById('footprint-manual')?.focus()
 }
 
 function openPicker() {
@@ -160,12 +173,31 @@ async function makePoster() {
 }
 
 let pickerTrigger = null
-const anyOverlay = computed(() => pickerOpen.value || !!compareDish.value || !!posterUrl.value)
+watch([showManual, pickerOpen], async ([manualOpen, pickerIsOpen]) => {
+  await nextTick()
+  if (pickerIsOpen && manualPicker.value && !manualPicker.value.open) {
+    manualPicker.value.showModal()
+    document.querySelector('.kj-picker-search input')?.focus()
+  } else if (manualOpen && !pickerIsOpen && manualDrawer.value && !manualDrawer.value.open) {
+    manualDrawer.value.showModal()
+    document.getElementById('footprint-manual')?.focus()
+  }
+})
+const anyOverlay = computed(() => showManual.value || pickerOpen.value || !!compareDish.value || !!posterUrl.value)
 function onKeydown(event) {
+  if (event.key === 'Tab' && (showManual.value || pickerOpen.value)) {
+    const panel = document.querySelector(pickerOpen.value ? '.kj-picker-modal' : '.kj-manual-dialog')
+    const fields = [...(panel?.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)') || [])]
+    const first = fields[0], last = fields.at(-1)
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
+    return
+  }
   if (event.key !== 'Escape') return
   if (posterUrl.value) posterUrl.value = ''
   else if (compareDish.value) compareDish.value = null
   else if (pickerOpen.value) pickerOpen.value = false
+  else if (showManual.value) closeManual()
   else return
   event.preventDefault()
 }
@@ -180,14 +212,25 @@ onBeforeUnmount(() => {
   document.body.style.overflow = ''
 })
 
-async function recordFromRecipe(recipe) {
+function recordFromRecipe(recipe) {
+  manualRecipe.value = recipe
+  manual.value = recipe.name
+  pickerOpen.value = false
+}
+
+function closeManual() {
+  if (manualBusy.value || props.journal.uploading) return
+  if ((manual.value.trim() || manualNote.value.trim() || manualPhotos.value.length) && !confirm('还没有保存这条补记，确定关闭吗？')) return
+  showManual.value = false
+}
+
+async function uploadManual(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file || manualBusy.value) return
   await safely(async () => {
-    const r = await props.journal.start({ recipe_ids: [recipe.id], cooked_on: manualDate.value || today, meal_slot: manualSlot.value })
-    if (r) {
-      pickerOpen.value = false
-      showManual.value = false
-      emit('cook')
-    }
+    const url = await props.journal.uploadPhoto(file)
+    if (url) manualPhotos.value.push(url)
   })
 }
 
@@ -197,15 +240,34 @@ async function open(id) {
 }
 
 async function addManual() {
+  if (manualBusy.value || props.journal.uploading || !manual.value.trim()) return
+  manualBusy.value = true
   await safely(async () => {
-    const r = await props.journal.start({ manual_name: manual.value.trim(), cooked_on: manualDate.value || today, meal_slot: manualSlot.value })
-    if (r) {
-      manual.value = ''
-      showManual.value = false
-      emit('manual', r)
-      emit('cook')
-    }
+    const selection = manualRecipe.value ? { recipe_ids: [manualRecipe.value.id] } : { manual_name: manual.value.trim() }
+    const record = manualCreated.value || await props.journal.start({ ...selection, cooked_on: manualDate.value || today, meal_slot: manualSlot.value })
+    if (!record) return
+    manualCreated.value = record
+    await props.journal.patch({
+      note: manualNote.value, cooked_on: manualDate.value || today, meal_slot: manualSlot.value,
+      dishes: record.dishes.map(dish => ({ id: dish.id, outcome: manualOutcome.value, photos: manualPhotos.value })),
+    }, record.id)
+    const completed = await props.journal.complete()
+    if (!completed) return
+    showManual.value = false
+    selectedDate.value = completed.cooked_on
+    activeMonth.value = completed.cooked_on.slice(0, 7)
+    recordView.value = 'day'
+    dayRecordIndex.value = 0
+    manual.value = ''
+    manualNote.value = ''
+    manualOutcome.value = 'success'
+    manualPhotos.value = []
+    manualRecipe.value = null
+    manualCreated.value = null
+    notify('已补记这一餐')
+    await fetchMonth()
   })
+  manualBusy.value = false
 }
 
 async function again(dish) {
@@ -260,7 +322,7 @@ function onDetailClosed() {
           </button>
         </div>
       </div>
-      <button class="kj-soft-btn" data-tour="record-add" @click="showManual ? (showManual = false) : openManualFor(selectedDate)">
+      <button class="kj-soft-btn" data-tour="record-add" @click="openManualFor(selectedDate)">
         <Plus :size="15" /> 补记
       </button>
     </header>
@@ -281,8 +343,12 @@ function onDetailClosed() {
       @cook="journal.draft ? emit('cook') : emit('browse')"
     />
 
+    <div v-if="mode === 'calendar'" class="record-mobile-tabs" role="group" aria-label="记录视图">
+      <button :aria-pressed="recordView === 'calendar'" @click="recordView = 'calendar'">食光月历</button>
+      <button :aria-pressed="recordView === 'day'" @click="recordView = 'day'">当日记录（{{ selectedRecords.length }}）</button>
+    </div>
     <!-- View A: 食光月历 -->
-    <div v-if="mode === 'calendar'" class="kj-calendar-layout">
+    <div v-if="mode === 'calendar'" class="kj-calendar-layout" :class="'record-view-' + recordView">
       <article class="kj-card kj-calendar-card" data-tour="record-calendar">
         <div class="kj-cal-head">
           <div class="kj-cal-nav">
@@ -309,7 +375,7 @@ function onDetailClosed() {
               :class="['kj-cal-cell', { 'has-meal': cell.records.length > 0, 'has-photo': !!cell.photo, 'is-selected': cell.date === selectedDate, 'is-today': cell.isToday }]"
               :aria-pressed="cell.date === selectedDate"
               :aria-label="`${cell.date}，${cell.records.length ? cell.records.length + ' 餐' : '无记录'}`"
-              @click="selectedDate = cell.date"
+              @click="selectedDate = cell.date; recordView = 'day'"
             >
               <img v-if="cell.photo" class="kj-cal-thumb" :src="cell.photo" alt="" loading="lazy" />
               <span class="kj-cal-day">{{ cell.day }}</span>
@@ -326,7 +392,7 @@ function onDetailClosed() {
             :key="cell.date"
             type="button"
             :class="['kj-quick-day', { 'is-active': cell.date === selectedDate }]"
-            @click="selectedDate = cell.date"
+            @click="selectedDate = cell.date; recordView = 'day'"
           >
             {{ cell.day }}日 · {{ effectiveDishes(cell.records[0]).map(d => d.snapshot.name).slice(0, 1).join('') || '一餐' }}
           </button>
@@ -342,6 +408,11 @@ function onDetailClosed() {
         <p v-if="monthLoading" class="kj-muted" role="status">读取中…</p>
 
         <div v-else-if="selectedRecords.length" class="kj-day-meals">
+          <div v-if="selectedRecords.length > 1" class="kj-record-pager" role="group" aria-label="切换当日餐次">
+            <button type="button" class="kj-soft-btn" :disabled="dayRecordIndex === 0" @click="dayRecordIndex--">上一餐</button>
+            <span role="status">{{ dayRecordIndex + 1 }} / {{ selectedRecords.length }} 餐</span>
+            <button type="button" class="kj-soft-btn" :disabled="dayRecordIndex === selectedRecords.length - 1" @click="dayRecordIndex++">下一餐</button>
+          </div>
           <section v-for="group in slotGroups" :key="group.id || 'none'" class="kj-slot-group">
             <h4 class="kj-slot-head">{{ group.label }}<span class="kj-muted">{{ group.records.length }} 餐</span></h4>
             <article v-for="record in group.records" :key="record.id" class="kj-card kj-meal-card">
@@ -360,7 +431,7 @@ function onDetailClosed() {
               </div>
               <div class="kj-dish-tags">
                 <span v-for="dish in record.dishes" :key="dish.id" :class="['kj-dish-chip', 'is-' + dish.outcome]">
-                  {{ dish.snapshot.name }}
+                  <span v-if="record.title || record.dishes.length > 1">{{ dish.snapshot.name }}</span>
                   <em>{{ { success: '做成了', practice: '再练', skipped: '没做', pending: '待定' }[dish.outcome] }}</em>
                 </span>
               </div>
@@ -457,19 +528,23 @@ function onDetailClosed() {
       </div>
     </div>
 
-    <Transition name="kj-drawer">
-    <form v-if="showManual" ref="manualDrawer" class="kj-card kj-manual-drawer" @submit.prevent="addManual">
+    <Teleport to="body">
+    <Transition name="kj-overlay">
+    <dialog v-if="showManual && !pickerOpen" ref="manualDrawer" class="modal kj kj-manual-dialog" aria-labelledby="manual-record-title" @cancel.prevent="closeManual" @click="event => { if (event.target === manualDrawer) closeManual() }">
+    <form @submit.prevent="addManual">
+      <fieldset :disabled="manualBusy || journal.finalizing">
+      <p v-if="localError || journal.error" class="kj-error" role="alert">{{ localError || journal.error }}</p>
       <div class="kj-spread">
-        <strong>补记一餐</strong>
-        <button type="button" class="kj-link" @click="showManual = false">收起</button>
+        <h2 id="manual-record-title">补记一餐</h2>
+        <button type="button" class="kj-link" aria-label="关闭补记" @click="closeManual"><X :size="18" /></button>
       </div>
       <div class="kj-manual-fields">
-        <label>手动输入菜名或从食谱选择<input id="footprint-manual" v-model="manual" required maxlength="80" placeholder="写下做过的菜名" /></label>
-        <button class="kj-primary" :disabled="journal.finalizing || !manual.trim()">去记录</button>
-        <button type="button" class="kj-soft-btn kj-manual-pick" @click="openPicker"><BookMarked :size="15" /> 从食谱选择</button>
+        <label>手动输入菜名或从食谱选择<input id="footprint-manual" v-model="manual" :readonly="!!manualRecipe || !!manualCreated" required maxlength="80" placeholder="写下做过的菜名" /></label>
+
+        <button type="button" class="kj-soft-btn kj-manual-pick" :disabled="!!manualCreated" @click="openPicker"><BookMarked :size="15" /> 从食谱选择</button>
       </div>
       <div class="kj-manual-secondary">
-        <label>日期<input v-model="manualDate" type="date" :max="today" /></label>
+        <label>日期<input v-model="manualDate" type="date" required :max="today" /></label>
         <div class="kj-slot-row" role="group" aria-label="这一餐的餐点">
           <span class="kj-slot-label">餐点</span>
           <button
@@ -483,12 +558,23 @@ function onDetailClosed() {
           >{{ slot.label }}</button>
         </div>
       </div>
+      <div class="manual-record-details">
+        <label>这次结果<select v-model="manualOutcome"><option value="success">做成了</option><option value="practice">还想再练</option></select></label>
+        <label>这一餐的心得<textarea v-model="manualNote" maxlength="1000" placeholder="口味、火候，或今天想记住的一件事" /></label>
+        <label class="kj-soft-btn manual-upload">添加成品照<input type="file" accept="image/jpeg,image/png,image/webp" :disabled="!!journal.uploading || manualPhotos.length >= 12" @change="uploadManual" /></label>
+        <span v-if="journal.uploading" role="status">照片上传中…</span>
+        <div class="manual-photo-strip"><button v-for="url in manualPhotos" :key="url" type="button" aria-label="移除补记照片" @click="manualPhotos = manualPhotos.filter(item => item !== url)"><img :src="url" alt="补记成品照" /></button></div>
+      </div>
+      </fieldset>
+      <footer class="manual-record-footer"><button class="kj-primary kj-wide" :disabled="manualBusy || journal.finalizing || !manual.trim() || !!journal.uploading">{{ manualBusy ? '保存中…' : '保存这一餐' }}</button></footer>
     </form>
+    </dialog>
     </Transition>
+    </Teleport>
 
+    <Teleport to="body">
     <Transition name="kj-overlay">
-    <div v-if="pickerOpen" class="overlay" @click.self="pickerOpen = false">
-      <section class="modal kj-picker-modal" role="dialog" aria-label="从食谱中选择一道菜补记">
+    <dialog v-if="pickerOpen" ref="manualPicker" class="modal kj-picker-modal" aria-label="从食谱中选择一道菜补记" @cancel.prevent="pickerOpen = false" @click="event => { if (event.target === manualPicker) pickerOpen = false }">
         <div class="kj-spread">
           <h2>从食谱选择</h2>
           <button type="button" class="kj-icon-btn" aria-label="关闭" @click="pickerOpen = false"><X :size="17" /></button>
@@ -517,7 +603,7 @@ function onDetailClosed() {
             :key="recipe.id"
             type="button"
             class="kj-picker-row"
-            :disabled="journal.finalizing"
+            :disabled="journal.finalizing || manualBusy"
             @click="recordFromRecipe(recipe)"
           >
             <span class="kj-picker-art">
@@ -532,10 +618,10 @@ function onDetailClosed() {
           </button>
           <p v-if="!pickerList.length" class="kj-muted">没有匹配的食谱，换个词试试，或返回手写菜名。</p>
         </div>
-      </section>
-    </div>
+    </dialog>
     </Transition>
 
+    </Teleport>
     <Transition name="kj-overlay">
     <div v-if="compareDish" class="overlay" @click.self="compareDish = null">
       <section class="modal kj-compare-modal" role="dialog" aria-label="首末对比">

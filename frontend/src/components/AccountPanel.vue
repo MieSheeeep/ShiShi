@@ -7,7 +7,7 @@ import { RANK_RULE, rankTiers } from '../kitchenQuest'
 import { notify } from '../toast'
 import XhsLogin from './XhsLogin.vue'
 
-const props = defineProps({ username: String, nickname: String, avatar: String, level: Object, meals: Number, initialTab: { type: String, default: 'account' }, navPrefs: { type: Object, default: () => ({ stove: true, pantry: true, 'meal-plan': true, today: true, records: true, dailyFeature: true }) } })
+const props = defineProps({ username: String, nickname: String, avatar: String, level: Object, meals: Number, initialTab: { type: String, default: 'account' }, navPrefs: { type: Object, default: () => ({ stove: true, pantry: true, 'meal-plan': false, menu: false, today: true, records: true, dailyFeature: true }) } })
 const emit = defineEmits(['close', 'logout', 'avatar-changed', 'nickname-changed', 'replay-onboarding', 'toggle-nav-pref', 'reset-nav-prefs'])
 
 const base = ref(''), model = ref(''), key = ref(''), hint = ref(''), picked = ref('')
@@ -34,7 +34,6 @@ watch(() => props.initialTab, initial => {
 }, { immediate: true })
 watch(tab, () => { if (content.value) content.value.scrollTop = 0 })
 const activePage = computed(() => settingsPages.find(page => page.id === tab.value))
-const hasHiddenNavPrefs = computed(() => Object.values(props.navPrefs).some(value => value === false))
 const visiblePages = computed(() => {
   const terms = search.value.toLowerCase().trim().split(/\s+/)
   return settingsPages.filter(page => {
@@ -278,6 +277,7 @@ async function deleteAccount() {
         <section v-for="item in [
           { key: 'stove', title: '灶台', desc: '在侧栏与手机底栏显示独立灶台入口，随时回到正在做的菜或直接开火。' },
           { key: 'pantry', title: '按食材搜菜', desc: '在侧栏与手机底栏显示冰箱库存与按食材匹配菜谱。' },
+          { key: 'menu', title: '菜单与采购', desc: '独立选菜、确认菜单并生成采购清单，默认关闭。' },
           { key: 'meal-plan', title: '每周饮食计划', desc: '在侧栏与手机底栏显示每周三餐规划与采购汇总。' },
           { key: 'today', title: '厨房闯关', desc: '在侧栏与手机底栏显示段位排位、新手闯关与今日盲盒。' },
           { key: 'records', title: '下厨记录', desc: '在侧栏与手机底栏显示月历手账、成品照与累计餐次。' },
@@ -299,10 +299,10 @@ async function deleteAccount() {
         <section class="settings-row settings-row-inline">
           <div>
             <h4>恢复默认栏目</h4>
-            <p>重新显示所有侧栏与首页推荐栏目。</p>
+            <p>恢复初始栏目，饮食计划和菜单与采购默认关闭。</p>
           </div>
           <div class="settings-actions">
-            <button type="button" :disabled="!hasHiddenNavPrefs" @click="emit('reset-nav-prefs')">全部恢复开启</button>
+            <button type="button" @click="emit('reset-nav-prefs')">恢复默认</button>
           </div>
         </section>
       </template>

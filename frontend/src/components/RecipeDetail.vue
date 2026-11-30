@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { X, Clock3, Users, Pencil, Trash2, ArrowUpRight, Plus, Flame, ChevronLeft, ChevronRight } from 'lucide-vue-next'
-const props = defineProps({ recipe: Object, selected: Boolean, done: Object })
+const props = defineProps({ recipe: Object, selected: Boolean, done: Object, selectionEnabled: { type: Boolean, default: true } })
 defineEmits(['close', 'edit', 'remove', 'toggle', 'cook'])
 const sourceName = () => props.recipe.source.platform === 'xiaohongshu' ? '小红书' : '豆果美食'
 const previewIndex = ref(-1)
@@ -101,7 +101,7 @@ onBeforeUnmount(() => {
       </div>
       <div class="detail-actions">
         <button class="primary" @click="$emit('cook', recipe.id)"><Flame :size="15" />开始做菜</button>
-        <button class="secondary" @click="$emit('toggle', recipe.id)"><Plus :size="15" />{{ selected ? '移出菜单' : '加入菜单' }}</button>
+        <button v-if="selectionEnabled" class="secondary" @click="$emit('toggle', recipe.id)"><Plus :size="15" />{{ selected ? '移出菜单' : '加入菜单' }}</button>
         <button class="secondary" @click="$emit('edit', recipe)"><Pencil :size="15" />编辑</button>
         <a v-if="recipe.source.url" :href="recipe.source.url" target="_blank" rel="noopener noreferrer" class="secondary">{{ sourceName() }}原文<ArrowUpRight :size="15" /></a>
         <button class="icon-button danger" @click="$emit('remove', recipe)" aria-label="删除食谱"><Trash2 :size="17" /></button>

@@ -10,6 +10,7 @@ const MEALS = [['breakfast', '早餐'], ['lunch', '午餐'], ['dinner', '晚餐'
 const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
 
 const recipes = ref([])
+const selectedDay = ref((new Date().getDay() + 6) % 7)
 const week = ref(weekKeyOf(new Date()))
 const plan = ref(null)
 const loading = ref(false)
@@ -207,7 +208,10 @@ onMounted(async () => {
     </div>
 
     <div v-else-if="plan" class="days">
-      <section v-for="(day, index) in plan.days" :key="day.date" class="day" :class="{ focused: focusDate === day.date }">
+      <div class="meal-day-tabs" role="group" aria-label="选择计划日期">
+        <button v-for="(day, index) in plan.days" :key="day.date" :aria-pressed="selectedDay === index" @click="selectedDay = index"><strong>{{ WEEKDAYS[index] }}</strong><small>{{ toDotted(day.date) }}</small></button>
+      </div>
+      <section v-for="(day, index) in plan.days" v-show="selectedDay === index" :key="day.date" class="day" :class="{ focused: focusDate === day.date }">
         <button class="day-heading" @click="focusDate = focusDate === day.date ? '' : day.date">
           <span class="day-name">{{ WEEKDAYS[index] }}</span>
           <span class="day-date">{{ toDotted(day.date) }}</span>
