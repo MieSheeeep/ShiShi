@@ -360,14 +360,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .daily-slit-title {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
   .layout .recipe-grid {
     grid-template-columns: 1fr;
     gap: var(--sp-3);

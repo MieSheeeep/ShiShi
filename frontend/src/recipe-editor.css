@@ -77,3 +77,7 @@
 .editor-search-next { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px dashed #e2e6d8; }
 .editor-search-next .muted { font-size: 11px; }
 .editor-search-next .secondary { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 11px; }
+.ai-completion { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin:16px 0; padding:14px 16px; border:1px solid #e4c9a9; border-radius:9px; background:#fbf4e9; }
+.ai-completion p { margin:0; color:#665c4f; font-size:12px; line-height:1.7; }
+.ai-completion button { flex-shrink:0; }
+@media(max-width:650px) { .ai-completion { align-items:stretch; } .ai-completion button { justify-content:center; } }

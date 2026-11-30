@@ -4,6 +4,7 @@ import { Check, Clock3, X } from 'lucide-vue-next'
 import { api } from '../recipeEditing'
 import { INTEREST_GROUPS } from '../onboarding'
 import CraftLoader from './CraftLoader.vue'
+import KitchenArtwork from './KitchenArtwork.vue'
 
 const props = defineProps({
   existingNames: { type: Array, default: () => [] },
@@ -48,6 +49,7 @@ const saveError = ref('')
 const saving = ref(false)
 let savedNickname = ''
 let importedCount = 0
+const importedRecipes = []
 let previousFocus
 
 const existingSet = computed(() => new Set(props.existingNames))
@@ -120,6 +122,7 @@ async function finish() {
     if (names.length) {
       const data = await api('/starter-recipes/import', 'POST', { names })
       importedCount += data.count
+      importedRecipes.push(...(data.imported || []))
       importedNames.value.push(...names)
       picked.value = picked.value.filter(name => !names.includes(name))
     }
@@ -127,8 +130,8 @@ async function finish() {
     emit('completed', {
       importedCount, guidesMuted: !guidesEnabled.value, openAiSettings: openAiSettings.value, nickname: savedNickname,
     })
-    // App.vue still consumes the original event until the new completion handler is connected.
-    emit('imported', { count: importedCount })
+    // Preserve the original starter import response for legacy listeners.
+    emit('imported', { imported: importedRecipes, count: importedCount })
   } catch (error) {
     saveError.value = error.message || '保存失败，请重试'
   } finally {
@@ -138,7 +141,7 @@ async function finish() {
 
 function close() {
   if (saving.value) return
-  if (importedCount) emit('imported', { count: importedCount })
+  if (importedCount) emit('imported', { imported: importedRecipes, count: importedCount })
   else emit('close')
 }
 
@@ -189,8 +192,13 @@ onBeforeUnmount(() => {
       </header>
 
       <div ref="panel" class="wizard-scroll">
-        <h2 id="onboarding-title" ref="title" tabindex="-1">{{ steps[step].title }}</h2>
-        <p class="wizard-description">{{ steps[step].body }}</p>
+        <div class="wizard-intro">
+          <div>
+            <h2 id="onboarding-title" ref="title" tabindex="-1">{{ steps[step].title }}</h2>
+            <p class="wizard-description">{{ steps[step].body }}</p>
+          </div>
+          <KitchenArtwork class="wizard-art" scene="kitchen" state="invite" />
+        </div>
         <Transition :name="direction">
           <div :key="step" class="wizard-step">
             <template v-if="step === 0">
@@ -280,7 +288,9 @@ onBeforeUnmount(() => {
 .wizard-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px; }
 .wizard-scroll h2 { margin: 0; color: var(--onboarding-green); font-size: clamp(1.45rem, 4vw, 2rem); }
 .wizard-scroll h2:focus { outline: none; }
-.wizard-description { margin: 6px 0 20px; color: var(--muted); }
+.wizard-intro { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 20px; }
+.wizard-description { margin: 6px 0 0; color: var(--muted); }
+.wizard-art { flex: none; width: clamp(48px, 12vw, 80px); height: auto; }
 .wizard-field { display: grid; gap: 7px; margin-bottom: 16px; }
 .wizard-field input { width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; font: inherit; }
 .wizard-field small, .stage-card small, .wizard-options small { color: var(--muted); }
@@ -294,7 +304,7 @@ onBeforeUnmount(() => {
 .wizard-options { display: grid; gap: 8px; }
 .wizard-options label { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 14px; cursor: pointer; }
 .wizard-options small { display: block; margin-top: 3px; }
-.wizard-options input { appearance: none; flex: 0 0 44px; width: 44px; height: 26px; margin: 0; border: 1px solid #66756a; border-radius: 99px; background: #dce3da; cursor: pointer; }
+.wizard-options input { appearance: none; flex: 0 0 44px; width: 44px; height: 26px; margin: 0; padding: 0; border: 1px solid #66756a; border-radius: 99px; background: #dce3da; cursor: pointer; }
 .wizard-options input::before { content: ''; display: block; width: 18px; height: 18px; margin: 3px; border-radius: 50%; background: white; transition: transform 180ms ease; }
 .wizard-options input:checked { background: var(--onboarding-green); }
 .wizard-options input:checked::before { transform: translateX(18px); }

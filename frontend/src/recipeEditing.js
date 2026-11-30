@@ -35,3 +35,52 @@ export async function api(path,method='GET',body){
   }
   return data
 }
+
+export async function apiStream(path,body,onEvent=()=>{}){
+  const headers={'Content-Type':'application/json'}
+  const token=getToken()
+  if(token)headers.Authorization='Bearer '+token
+  const response=await fetch('/api'+path,{method:'POST',headers,body:JSON.stringify(body)})
+  if(response.status===401&&!path.startsWith('/auth/')){clearToken();window.dispatchEvent(new Event('shishi:unauthorized'))}
+  if(!response.ok){
+    const data=await response.json().catch(()=>({}))
+    const error=Error(typeof data.detail==='string'?data.detail:'导入请求失败，请重试')
+    error.status=response.status
+    throw error
+  }
+  if(!response.body)throw new Error('浏览器不支持读取导入进度，请重试')
+  const reader=response.body.getReader()
+  const decoder=new TextDecoder()
+  let buffer='',result
+  const dispatch=frame=>{
+    let event='message',data=''
+    for(const line of frame.split(/\r?\n/)){
+      if(line.startsWith('event:'))event=line.slice(6).trim()
+      else if(line.startsWith('data:'))data+=line.slice(5).trim()
+    }
+    if(!data)return
+    const payload=JSON.parse(data)
+    onEvent(event,payload)
+    if(event==='error')throw new Error(payload.message||'采集失败')
+    if(event==='complete')result=payload
+  }
+  try{
+    while(true){
+      const {value,done}=await reader.read()
+      buffer+=decoder.decode(value||new Uint8Array(),{stream:!done})
+      let boundary
+      while((boundary=buffer.search(/\r?\n\r?\n/))>=0){
+        const frame=buffer.slice(0,boundary)
+        const delimiter=buffer.slice(boundary).match(/^\r?\n\r?\n/)[0]
+        buffer=buffer.slice(boundary+delimiter.length)
+        dispatch(frame)
+      }
+      if(done)break
+    }
+    if(buffer.trim())dispatch(buffer)
+  }finally{
+    reader.releaseLock()
+  }
+  if(!result)throw new Error('导入连接提前结束，请重试')
+  return result
+}

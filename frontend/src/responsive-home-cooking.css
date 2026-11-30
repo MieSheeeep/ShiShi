@@ -361,6 +361,7 @@
 }
 
 .home-utility-bar .library-tools,
+.home-utility-bar .daily-slit,
 .home-utility-bar .daily-feature,
 .home-utility-bar .daily-strip {
   margin: 0;
@@ -395,6 +396,7 @@
   }
 
   .home-utility-bar .daily-strip,
+  .home-utility-bar .daily-slit,
   .home-utility-bar .daily-feature {
     min-height: 44px;
     padding: 6px 14px;

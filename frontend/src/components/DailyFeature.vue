@@ -59,6 +59,7 @@ onBeforeUnmount(() => {
 <template>
   <div v-if="current" class="daily-slit" :data-tour="$attrs['data-tour']" role="region" aria-label="今日节气与推荐">
     <button ref="viewButton" type="button" class="daily-slit-main" @click="showEdition(current)">
+      <span class="daily-slit-label">每日精选</span>
       <span class="daily-slit-badge">{{ diary?.term || (isToday ? '今日' : '精选') }}</span>
       <span class="daily-slit-title">{{ current.name }} · {{ current.headline }}</span>
       <span class="daily-slit-go">查看<ChevronRight :size="15" /></span>
@@ -69,49 +70,51 @@ onBeforeUnmount(() => {
   </div>
 
   <Teleport to="body">
-    <div v-if="archive || opened" class="overlay daily-overlay" @click.self="close">
-      <section class="modal daily-modal" role="dialog" aria-modal="true" :aria-labelledby="opened ? 'edition-title' : 'archive-title'">
-        <button ref="closeButton" class="close" aria-label="关闭精选" @click="close"><X /></button>
-        <template v-if="opened">
-          <button v-if="archive" class="text-button edition-back" @click="opened = null"><ChevronLeft :size="14" />返回往期</button>
-          <div class="eyebrow">{{ opened.date }} · 第 {{ opened.issue }} 期</div>
-          <h2 id="edition-title">{{ opened.name }}</h2>
-          <p class="edition-lead">{{ opened.intro }}</p>
-          <figure v-if="opened.image" class="edition-image"><img :src="opened.image" :alt="opened.imageAlt" /></figure>
-          <div class="edition-meta"><span><Clock3 :size="15" />{{ opened.minutes }} 分钟</span><span><Users :size="15" />{{ opened.servings }}</span><span>{{ opened.tools }}</span></div>
-          <section class="edition-reason"><span>为什么选这道</span><p>{{ opened.reason }}</p></section>
-          <section v-if="opened.diary" class="edition-culture edition-diary">
-            <span>节气日记 · {{ opened.diary.term }}</span>
-            <h3>{{ opened.diary.title }}</h3>
-            <p>{{ opened.diary.text }}</p>
-            <p class="diary-background">{{ opened.diary.background }}</p>
-            <a :href="opened.diary.reference.url" target="_blank" rel="noopener noreferrer">{{ opened.diary.reference.title }}<ArrowUpRight :size="13" /></a>
-          </section>
-          <h3>准备材料</h3>
-          <div class="ingredient-line" v-for="[name, amount] in opened.ingredients" :key="name"><span>{{ name }}</span><strong>{{ amount }}</strong></div>
-          <h3>一起做饭</h3>
-          <ol class="edition-steps"><li v-for="step in opened.steps" :key="step">{{ step }}</li></ol>
-          <section class="edition-pairing"><h3>这一餐，怎么搭</h3><p>{{ opened.pairing }}</p></section>
-          <section class="edition-culture">
-            <span>餐桌小记</span>
-            <h3>{{ opened.cultureTitle }}</h3>
-            <p>{{ opened.culture }}</p>
-            <a v-for="source in opened.references" :key="source.url" :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.title }}<ArrowUpRight :size="13" /></a>
-            <small v-if="!opened.references.length">掌勺计划原创餐桌随记</small>
-          </section>
-          <button class="primary wide" @click="collect"><BookmarkPlus :size="17" />编辑并收藏这道菜<ArrowRight :size="16" /></button>
-        </template>
-        <template v-else>
-          <h2 id="archive-title">往期精选</h2>
-          <p class="muted">挑一道合心意的，收进自己的菜谱库。</p>
-          <button v-for="edition in history" :key="edition.date" class="edition-archive-row" @click="showEdition(edition)">
-            <span class="archive-day"><strong>{{ dateNumber(edition.date) }}</strong><small>{{ dateMonth(edition.date) }}</small></span>
-            <span class="archive-info"><small>{{ edition.theme }}</small><strong>{{ edition.name }}</strong><span>{{ edition.headline }}</span></span>
-            <ArrowUpRight :size="19" />
-          </button>
-          <p v-if="!history.length" class="muted">这是第一期，往后的味道慢慢积攒。</p>
-        </template>
-      </section>
-    </div>
+    <Transition name="daily-dialog">
+      <div v-if="archive || opened" class="overlay daily-overlay" @click.self="close">
+        <section class="modal daily-modal" role="dialog" aria-modal="true" :aria-labelledby="opened ? 'edition-title' : 'archive-title'">
+          <button ref="closeButton" class="close" aria-label="关闭精选" @click="close"><X /></button>
+          <template v-if="opened">
+            <button v-if="archive" class="text-button edition-back" @click="opened = null"><ChevronLeft :size="14" />返回往期</button>
+            <div class="eyebrow">{{ opened.date }} · 第 {{ opened.issue }} 期</div>
+            <h2 id="edition-title">{{ opened.name }}</h2>
+            <p class="edition-lead">{{ opened.intro }}</p>
+            <figure v-if="opened.image" class="edition-image"><img :src="opened.image" :alt="opened.imageAlt" /></figure>
+            <div class="edition-meta"><span><Clock3 :size="15" />{{ opened.minutes }} 分钟</span><span><Users :size="15" />{{ opened.servings }}</span><span>{{ opened.tools }}</span></div>
+            <section class="edition-reason"><span>为什么选这道</span><p>{{ opened.reason }}</p></section>
+            <section v-if="opened.diary" class="edition-culture edition-diary">
+              <span>节气日记 · {{ opened.diary.term }}</span>
+              <h3>{{ opened.diary.title }}</h3>
+              <p>{{ opened.diary.text }}</p>
+              <p class="diary-background">{{ opened.diary.background }}</p>
+              <a :href="opened.diary.reference.url" target="_blank" rel="noopener noreferrer">{{ opened.diary.reference.title }}<ArrowUpRight :size="13" /></a>
+            </section>
+            <h3>准备材料</h3>
+            <div class="ingredient-line" v-for="[name, amount] in opened.ingredients" :key="name"><span>{{ name }}</span><strong>{{ amount }}</strong></div>
+            <h3>一起做饭</h3>
+            <ol class="edition-steps"><li v-for="step in opened.steps" :key="step">{{ step }}</li></ol>
+            <section class="edition-pairing"><h3>这一餐，怎么搭</h3><p>{{ opened.pairing }}</p></section>
+            <section class="edition-culture">
+              <span>餐桌小记</span>
+              <h3>{{ opened.cultureTitle }}</h3>
+              <p>{{ opened.culture }}</p>
+              <a v-for="source in opened.references" :key="source.url" :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.title }}<ArrowUpRight :size="13" /></a>
+              <small v-if="!opened.references.length">掌勺计划原创餐桌随记</small>
+            </section>
+            <button class="primary wide" @click="collect"><BookmarkPlus :size="17" />编辑并收藏这道菜<ArrowRight :size="16" /></button>
+          </template>
+          <template v-else>
+            <h2 id="archive-title">往期精选</h2>
+            <p class="muted">挑一道合心意的，收进自己的菜谱库。</p>
+            <button v-for="edition in history" :key="edition.date" class="edition-archive-row" @click="showEdition(edition)">
+              <span class="archive-day"><strong>{{ dateNumber(edition.date) }}</strong><small>{{ dateMonth(edition.date) }}</small></span>
+              <span class="archive-info"><small>{{ edition.theme }}</small><strong>{{ edition.name }}</strong><span>{{ edition.headline }}</span></span>
+              <ArrowUpRight :size="19" />
+            </button>
+            <p v-if="!history.length" class="muted">这是第一期，往后的味道慢慢积攒。</p>
+          </template>
+        </section>
+      </div>
+    </Transition>
   </Teleport>
 </template>

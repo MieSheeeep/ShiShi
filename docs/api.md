@@ -166,6 +166,9 @@
 | DELETE | `/api/tag-groups/{id}` | 是 | 删除空分组；分组内仍有标签返回 422 |
 | DELETE | `/api/tags/{id}` | 是 | 删除标签并清理自己食谱中的引用 |
 | POST | `/api/imports` | 是 | 解析豆果或小红书链接，返回可编辑草稿（不落库） |
+| POST | `/api/imports/progress` | 是 | 同步采集阶段的 SSE 流；事件为 `progress`（`reading` 页面读取、`extracting` 结构提取、`images` 图片保存）、`complete`（V2 草稿）或 `error`（`message`）。导入失败时前端可继续走正文提取或 AI 草稿流程 |
+| POST | `/api/imports/extract` | 是 | 接收 `{ "text": "...", "source_url": "可选来源链接" }`，用账号 AI 配置把粘贴正文提取为 `{ "recipes": [...], "multi": true/false }`；原文保留在草稿的 `source.original_text`，不直接入库 |
+| POST | `/api/imports/complete` | 是 | 接收菜名、现有食材/步骤、原文和其他已知字段，按缺失字段用 AI 生成补充内容；返回 `generated_fields`，前端只合并当前为空的字段，生成内容需用户核对 |
 | POST | `/api/imports/search` | 是 | 按菜名搜索豆果 `{"keyword": "...", "index": 0}`，返回草稿与 `meta`；已收藏的结果自动跳过 |
 | POST | `/api/imports/generate` | 是 | 用一句话生成食谱草稿 `{"prompt": "..."}`；自动加入「AI」标签并查找封面 |
 | GET | `/api/ai/settings` | 是 | 读取当前账号的 AI 配置（Key 只回显末四位） |

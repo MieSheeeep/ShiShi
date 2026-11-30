@@ -1,10 +1,10 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { ChevronLeft, ChevronRight, Plus, X, Search, Clock3, Users, Sparkles, ShoppingBasket, Trash2, RefreshCw, CalendarDays } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Plus, X, Search, Clock3, Users, Sparkles, ShoppingBasket, Trash2, RefreshCw, CalendarDays, ArrowLeft } from 'lucide-vue-next'
 import { api } from '../recipeEditing'
 import RecipeDetail from './RecipeDetail.vue'
 
-const emit = defineEmits(['goto-shopping'])
+const emit = defineEmits(['goto-shopping', 'goto-recipes'])
 
 const MEALS = [['breakfast', '早餐'], ['lunch', '午餐'], ['dinner', '晚餐']]
 const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
@@ -181,6 +181,7 @@ onMounted(async () => {
         <p>提前规划每一餐，让每天吃什么都变得简单。</p>
       </div>
       <div class="heading-actions">
+        <button class="secondary" @click="emit('goto-recipes')"><ArrowLeft :size="15" />菜谱库</button>
         <button class="secondary" :disabled="generating" @click="generate">
           <Sparkles :size="15" />{{ generating ? '正在生成…' : 'AI 生成本周计划' }}
         </button>
@@ -340,9 +341,14 @@ onMounted(async () => {
   .picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 650px) {
-  .heading-actions { flex-direction: column; align-items: stretch; }
+  .meal-plan .page-heading { align-items: flex-start; flex-direction: column; }
+  .heading-actions { width: 100%; flex-direction: row; flex-wrap: wrap; gap: 8px; }
+  .heading-actions button { flex: 1 1 145px; min-height: 42px; }
   .week-switcher { flex-wrap: wrap; }
   .week-range { margin-left: 0; width: 100%; }
   .picker-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meal-card.filled, .picker-item, .fade-enter-active, .fade-leave-active { transition: none; }
 }
 </style>

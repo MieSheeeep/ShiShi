@@ -4,11 +4,11 @@ import httpx
 from backend.core import canonical_url, parse_douguo
 
 
-def fetch_recipe(url, *, transport=None, xhs_cookie=''):
+def fetch_recipe(url, *, transport=None, xhs_cookie='', on_stage=None):
     from backend.source_urls import is_xiaohongshu
     if is_xiaohongshu(url):
         from backend.xiaohongshu import fetch_xiaohongshu
-        return fetch_xiaohongshu(url, transport=transport, cookie=xhs_cookie)
+        return fetch_xiaohongshu(url, transport=transport, cookie=xhs_cookie, on_stage=on_stage)
     url = canonical_url(url)
     with httpx.Client(timeout=20, follow_redirects=False, transport=transport,
                       headers={'User-Agent':'ShiShi/0.1 (personal recipe organizer)'}) as client:
@@ -31,6 +31,8 @@ def fetch_recipe(url, *, transport=None, xhs_cookie=''):
                             raise ValueError('页面内容过大，暂不支持导入')
                         chunks.append(chunk)
                     html = b''.join(chunks).decode('utf-8', errors='replace')
+                if on_stage:
+                    on_stage('extracting')
                 return parse_douguo(html, url)
             except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
                 if attempt == 1:

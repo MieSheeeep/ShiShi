@@ -67,15 +67,17 @@ def test_undefined_inside_text_preserved_and_no_script_execution():
 def test_shortlink_cookie_isolation_and_signed_target(monkeypatch):
     monkeypatch.setenv('XHS_COOKIE','test_cookie=private')
     seen=[]
+    stages=[]
     def respond(req):
         seen.append(req)
         if req.url.host=='xhslink.com':return httpx.Response(302,headers={'Location':URL+'?xsec_token=abc%2Bdef'})
         return httpx.Response(200,text=page())
-    r=fetch_xiaohongshu('https://xhslink.com/a/abc',transport=httpx.MockTransport(respond))
+    r=fetch_xiaohongshu('https://xhslink.com/a/abc',transport=httpx.MockTransport(respond),on_stage=stages.append)
     assert 'cookie' not in seen[0].headers
     assert seen[1].headers['cookie']=='test_cookie=private'
     assert seen[1].url.params['xsec_token']=='abc+def'
     assert r['source']==URL and 'private' not in json.dumps(r)
+    assert stages==['extracting']
 
 def test_redirect_to_localhost_blocked_before_request():
     seen=[]

@@ -1,15 +1,16 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { X, Plus, Check, Trash2, ImagePlus, RotateCcw, RefreshCw } from 'lucide-vue-next'
+import { X, Plus, Check, Trash2, ImagePlus, RotateCcw, RefreshCw, Sparkles } from 'lucide-vue-next'
 import OrderButtons from './OrderButtons.vue'
 import TagPicker from './TagPicker.vue'
 import { moveItem, attachImage, newStep, newIngredient, api } from '../recipeEditing'
 const props=defineProps({recipe:Object,catalog:Object,busy:Boolean,error:String,searchMeta:Object})
-const emit=defineEmits(['cancel','save','catalog-change','manage-tags','next'])
+const emit=defineEmits(['cancel','save','catalog-change','manage-tags','next','complete'])
 const copy=value=>JSON.parse(JSON.stringify(value))
 const model=ref(copy(props.recipe)),initial=JSON.stringify(props.recipe),picking=ref(null),pickingCover=ref(false),uploadError=ref('')
 const dirty=computed(()=>JSON.stringify(model.value)!==initial)
 const snapshot=computed(()=>model.value.original_snapshot?.recipe)
+const canComplete=computed(()=>Boolean(model.value.source?.original_text)&&(!model.value.name?.trim()||!model.value.ingredients?.some(item=>item.name?.trim())||!model.value.steps?.some(step=>step.text?.trim())))
 const availableImages=computed(()=>[...new Set([
   ...(model.value.source.original_images||[]),...(model.value.images||[]),
   ...model.value.steps.flatMap(s=>s.images||[]),...(snapshot.value?.images||[]),
@@ -38,6 +39,7 @@ onBeforeUnmount(()=>window.removeEventListener('beforeunload',guard))
   <p class="muted">顺序不对就调整。步骤移动时，配图会一起移动；保存前所有修改都可撤回。</p>
   <div v-if="model.import_warnings?.length" class="alert"><div><p v-for="warning in model.import_warnings">{{warning}}</p></div></div>
   <details v-if="model.source.original_text||snapshot" class="source-text"><summary>{{model.original_snapshot?.kind==='legacy_saved'?'查看迁移时保留的原始记录':'对照导入原文与原始记录'}}</summary><p v-if="model.source.original_text" class="original-body">{{model.source.original_text}}</p><template v-else-if="snapshot"><strong>{{snapshot.name}}</strong><p>{{snapshot.ingredients?.map(i=>i.name+' '+i.amount).join('；')}}</p><p v-for="(step,index) in snapshot.steps" :key="step.id">{{index+1}}. {{step.text}}</p></template><p class="muted">这里只用于对照，编辑不会覆盖这份记录。</p></details>
+  <div v-if="canComplete" class="ai-completion"><p>原文里有内容尚未识别，可以让 AI 按现有菜名和食材补齐空缺。</p><button type="button" class="secondary" :disabled="busy" @click="emit('complete',copy(model))"><Sparkles :size="15"/>AI 补全缺失内容</button></div>
   <form @submit.prevent="emit('save',copy(model))">
     <div class="form-row"><label class="grow">菜名<input v-model="model.name" required maxlength="200"/></label><label class="emoji-field">图标<input v-model="model.emoji" maxlength="8"/></label></div>
     <section class="cover-field">
