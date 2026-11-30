@@ -61,6 +61,66 @@ export const editions=[
   }
 ]
 
+const ROTATION_EDITIONS=[
+  {
+    name:'萝卜排骨汤',emoji:'🍲',theme:'家常 · 慢煮汤水',
+    headline:'慢煨一锅萝卜汤。',intro:'白萝卜煮到透亮，清甜就留在汤里。',
+    reason:'排骨先煮，萝卜后放。分两次下锅，排骨有时间煮软，萝卜也能保持完整。',
+    minutes:'70',servings:'2人份',tools:'汤锅',tags:['家常菜','汤羹'],
+    ingredients:[['猪排骨','350克'],['白萝卜','300克'],['姜','3片'],['水','1200毫升'],['盐','少许']],
+    steps:['萝卜去皮切滚刀块。排骨冷水下锅，煮开后撇去浮沫，捞出沥水。','排骨、姜片与 1200 毫升清水放进汤锅，煮开后转小火，加盖炖约 40 分钟。','放入萝卜再炖约 20 分钟，至排骨熟软、萝卜能用筷子轻松戳透，加盐调味。'],
+    pairing:'配米饭和一碟炒青菜。盛汤时也给每人盛上几块萝卜和排骨。',
+    cultureTitle:'家里的汤，各有各的火候',culture:'萝卜切得大些，可以在汤里多煮一会儿。喜欢软糯口感的人会再焖片刻，想吃得清脆一些，就把萝卜放得晚些。',
+    references:[]
+  },
+  {
+    name:'清炒荷兰豆',emoji:'🫛',theme:'家常 · 快手小炒',
+    headline:'给晚饭添一盘脆绿。',intro:'荷兰豆掐去老筋，加一点蒜末炒香。',
+    reason:'备菜时把两侧的筋撕干净，豆荚煮熟后仍有脆嫩的口感。',
+    minutes:'15',servings:'2人份',tools:'炒锅',tags:['快手菜','家常菜'],
+    ingredients:[['荷兰豆','250克'],['大蒜','2瓣'],['油','2茶匙'],['水','2汤匙'],['盐','少许']],
+    steps:['荷兰豆洗净，折去两端并撕掉两侧的筋；大蒜切末。','炒锅放油，中火炒香蒜末，倒入荷兰豆翻炒约 1 分钟。','加入 2 汤匙水，加盖焖约 2 分钟，再揭盖翻炒至豆荚熟透、断面无生硬感。加盐炒匀出锅。'],
+    pairing:'搭配米饭和煎豆腐，荷兰豆上桌后趁热吃。',
+    cultureTitle:'择菜时多花一分钟',culture:'顺着豆荚的边轻轻一拉，就能去掉大半条筋。这个备菜的小动作，比在锅里多放调味料更能照顾到入口的口感。',
+    references:[]
+  },
+  {
+    name:'鸡蛋羹',emoji:'🥚',theme:'家常 · 小火蒸菜',
+    headline:'蒸一碗嫩滑的蛋羹。',intro:'两枚鸡蛋加温水调匀，一盏茶的工夫就能端上桌。',
+    reason:'蛋液过筛去掉大泡，蒸时给碗盖个耐热小盘，表面更容易蒸得平整。',
+    minutes:'20',servings:'2人份',tools:'蒸锅',tags:['家常菜','蒸菜'],
+    ingredients:[['鸡蛋','2枚'],['温水','150毫升'],['盐','少许'],['生抽','1茶匙'],['葱','1根']],
+    steps:['鸡蛋加盐打散，倒入温水搅匀，过筛到耐热浅碗。葱洗净切末。','蒸锅水烧开，放入蛋液，给碗盖上耐热小盘。转中小火蒸约 12 分钟，至中心完全凝固。','取出蛋羹，淋上生抽，撒少量葱花。'],
+    pairing:'和米饭、清炒时蔬一起上桌，也可以按口味省去生抽。',
+    cultureTitle:'一只浅碗的用处',culture:'家里蒸蛋时，常用吃饭的浅碗。蛋液摊得薄一些，凝固得更均匀，端上桌也方便一勺一勺分着吃。',
+    references:[]
+  },
+  {
+    name:'葱油拌面',emoji:'🍜',theme:'家常 · 一人食',
+    headline:'把葱香拌进一碗面。',intro:'小葱用小火煎香，拌进刚出锅的面条。',
+    reason:'葱白先下锅，葱绿稍后放，两部分都能煎出香气。拌面汁用少量煮面水调开，更容易拌匀。',
+    minutes:'20',servings:'1人份',tools:'煮锅、炒锅',tags:['一人食','面食'],
+    ingredients:[['面条','100克'],['小葱','30克'],['油','1汤匙'],['生抽','2茶匙'],['老抽','半茶匙'],['糖','半茶匙']],
+    steps:['小葱洗净擦干，切成长段，葱白和葱绿分开放。碗里调匀生抽、老抽和糖。','炒锅下油，小火煎葱白至微黄，放入葱绿煎至干香。关火，倒入调好的酱汁拌匀。','按包装时间煮熟面条，留 1 汤匙煮面水。面条沥水后与葱油酱汁拌匀，用留出的面水调节稀稠。'],
+    pairing:'可以加一枚煮熟的鸡蛋和一碟焯青菜，趁热拌着吃。',
+    cultureTitle:'一把小葱，做一顿简饭',culture:'小葱煎过以后，香味留在油里，葱段也能拌着吃。饭点想简单做一碗面，先把葱油备好，等面一出锅就能拌。',
+    references:[]
+  }
+]
+
+export const allCuratedEditions=rows=>[...rows,...ROTATION_EDITIONS]
+
+export function dailyEditionFor(rows,today) {
+  const scheduled=rows.find(edition=>edition.date===today)
+  if(scheduled) return scheduled
+
+  const pool=allCuratedEditions(rows)
+  const [year,month,day]=today.split('-').map(Number)
+  const dayNumber=Math.floor(Date.UTC(year,month-1,day)/86400000)
+  const index=((dayNumber%pool.length)+pool.length)%pool.length
+  return {...pool[index],date:today,diary:diaryFor(today)}
+}
+
 export function editionDraft(edition) {
   const images=edition.image?[edition.image]:[]
   const diary=edition.diary?`节气日记 · ${edition.diary.term} · ${edition.diary.title}\n${edition.diary.text}\n${edition.diary.background}\n${edition.diary.reference.title} ${edition.diary.reference.url}\n日记文字：掌勺计划原创` : ''
@@ -69,5 +129,5 @@ export function editionDraft(edition) {
     tags:edition.tags.map(name=>({name,group:'我的分类'})),
     ingredients:edition.ingredients.map(([name,amount])=>({id:newId(),name,amount,kind:['油','盐','姜'].includes(name)?'调料':'食材'})),
     steps:edition.steps.map(text=>({id:newId(),text,images:[]})),
-    notes:`掌勺计划每日精选 · ${edition.date} · 家常示范做法${diary?'\n\n'+diary:''}\n\n搭配：${edition.pairing}\n\n${edition.cultureTitle}：${edition.culture}${edition.references.length?'\n\n文化资料：\n'+edition.references.map(r=>r.title+' '+r.url).join('\n'):''}`}
+    notes:`掌勺计划每日精选${edition.date?' · '+edition.date:''} · 家常示范做法${diary?'\n\n'+diary:''}\n\n搭配：${edition.pairing}\n\n${edition.cultureTitle}：${edition.culture}${edition.references.length?'\n\n文化资料：\n'+edition.references.map(r=>r.title+' '+r.url).join('\n'):''}`}
 }

@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { ArrowUpRight, ArrowRight, CalendarDays, Clock3, Users, X, BookmarkPlus, ChevronLeft, ChevronRight } from 'lucide-vue-next'
-import { editions, shanghaiDate, selectEdition, publishedEditions, editionDraft, diaryFor } from '../dailyContent'
+import { editions, shanghaiDate, dailyEditionFor, allCuratedEditions, editionDraft, diaryFor } from '../dailyContent'
 
 const emit = defineEmits(['collect'])
 const today = ref(shanghaiDate())
@@ -11,10 +11,10 @@ const archiveButton = ref(null)
 const viewButton = ref(null)
 const closeButton = ref(null)
 
-const current = computed(() => selectEdition(editions, today.value))
+const current = computed(() => dailyEditionFor(editions, today.value))
 const diary = computed(() => diaryFor(today.value))
 const isToday = computed(() => current.value?.date === today.value)
-const history = computed(() => publishedEditions(editions, today.value).filter(e => e.date !== current.value?.date))
+const history = computed(() => allCuratedEditions(editions).filter(e => e.name !== current.value?.name))
 const dateNumber = date => date.slice(8)
 const dateMonth = date => `${date.slice(0, 4)} / ${date.slice(5, 7)}`
 
@@ -76,7 +76,7 @@ onBeforeUnmount(() => {
           <button ref="closeButton" class="close" aria-label="关闭精选" @click="close"><X /></button>
           <template v-if="opened">
             <button v-if="archive" class="text-button edition-back" @click="opened = null"><ChevronLeft :size="14" />返回往期</button>
-            <div class="eyebrow">{{ opened.date }} · 第 {{ opened.issue }} 期</div>
+            <div class="eyebrow">{{ opened.date || '每日精选' }}<template v-if="opened.issue"> · 第 {{ opened.issue }} 期</template></div>
             <h2 id="edition-title">{{ opened.name }}</h2>
             <p class="edition-lead">{{ opened.intro }}</p>
             <figure v-if="opened.image" class="edition-image"><img :src="opened.image" :alt="opened.imageAlt" /></figure>
@@ -106,8 +106,9 @@ onBeforeUnmount(() => {
           <template v-else>
             <h2 id="archive-title">往期精选</h2>
             <p class="muted">挑一道合心意的，收进自己的菜谱库。</p>
-            <button v-for="edition in history" :key="edition.date" class="edition-archive-row" @click="showEdition(edition)">
-              <span class="archive-day"><strong>{{ dateNumber(edition.date) }}</strong><small>{{ dateMonth(edition.date) }}</small></span>
+            <button v-for="edition in history" :key="edition.name" class="edition-archive-row" @click="showEdition(edition)">
+              <span v-if="edition.date" class="archive-day"><strong>{{ dateNumber(edition.date) }}</strong><small>{{ dateMonth(edition.date) }}</small></span>
+              <span v-else class="archive-day" aria-hidden="true"><strong>{{ edition.emoji }}</strong></span>
               <span class="archive-info"><small>{{ edition.theme }}</small><strong>{{ edition.name }}</strong><span>{{ edition.headline }}</span></span>
               <ArrowUpRight :size="19" />
             </button>

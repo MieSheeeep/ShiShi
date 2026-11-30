@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shanghaiDate, selectEdition, publishedEditions, editionDraft, editions } from '../frontend/src/dailyContent.js'
+import { shanghaiDate, selectEdition, publishedEditions, editionDraft, editions, dailyEditionFor, diaryFor, allCuratedEditions } from '../frontend/src/dailyContent.js'
 
 test('daily selection follows Shanghai midnight rather than UTC',()=>{
   assert.equal(shanghaiDate(new Date('2026-11-09T15:59:00Z')),'2026-11-09')
@@ -41,4 +41,45 @@ test('each published edition carries its own sourced solar-term diary into the c
     assert.ok(draft.source.original_text.includes(edition.diary.text))
   }
   assert.equal(new Set(editions.map(e=>e.diary.text)).size,editions.length)
+})
+
+test('the daily rotation changes recipes across month boundaries and collects the current diary',()=>{
+  const names=['2026-11-30','2026-12-01','2026-12-02'].map(date=>{
+    const edition=dailyEditionFor(editions,date)
+    assert.equal(edition.date,date)
+    assert.deepEqual(edition.diary,diaryFor(date))
+    assert.equal(edition.diary.date,date)
+    assert.equal(edition.diary.term,'小雪')
+    assert.match(edition.diary.reference.url,/^https:\/\//)
+
+    const draft=editionDraft(edition)
+    assert.equal(draft.schema_version,2)
+    assert.equal(draft.name,edition.name)
+    assert.ok(draft.ingredients.length&&draft.steps.length)
+    assert.ok(draft.notes.includes(date))
+    assert.ok(draft.source.original_text.includes(edition.diary.reference.url))
+    return edition.name
+  })
+  assert.equal(new Set(names).size,names.length)
+})
+
+test('the rotation uses every curated recipe and gives dated editions priority',()=>{
+  const curated=allCuratedEditions(editions)
+  assert.equal(curated.length,7)
+  assert.deepEqual(curated.slice(0,editions.length),editions)
+  for(const edition of editions) assert.equal(dailyEditionFor(editions,edition.date),edition)
+
+  const rotation=Array.from({length:curated.length+1},(_,index)=>{
+    const date=`2026-12-${String(index+1).padStart(2,'0')}`
+    return dailyEditionFor(editions,date).name
+  })
+  assert.deepEqual(new Set(rotation.slice(0,-1)),new Set(curated.map(edition=>edition.name)))
+  assert.equal(rotation.at(-1),rotation[0])
+
+  for(const edition of curated){
+    const draft=editionDraft(edition)
+    assert.equal(draft.name,edition.name)
+    assert.ok(draft.ingredients.length&&draft.steps.length)
+    assert.ok(!draft.notes.includes('undefined'))
+  }
 })
