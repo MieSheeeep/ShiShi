@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Check, Compass, NotebookPen, Search, ShieldAlert, Sparkles, Trophy, UserRound, X } from 'lucide-vue-next'
+import { Check, Compass, NotebookPen, Search, ShieldAlert, SlidersHorizontal, Sparkles, Trophy, UserRound, X } from 'lucide-vue-next'
 import { api, clearToken } from '../recipeEditing'
 import { AI_PROVIDERS } from '../aiProviders'
 import { RANK_RULE, rankTiers } from '../kitchenQuest'
@@ -19,7 +19,8 @@ const passwordBusy = ref(false), passwordError = ref('')
 const deletePassword = ref(''), deleteBusy = ref(false), deleteError = ref(''), deleteConfirm = ref(false)
 
 const settingsPages = [
-  { id: 'account', label: '账户', title: '账户与资料', icon: UserRound, keywords: '头像 昵称 用户名 修改密码 退出登录 删除账户 注销 饮食计划 侧栏 导航' },
+  { id: 'account', label: '账户', title: '账户与资料', icon: UserRound, keywords: '头像 昵称 用户名 修改密码 退出登录 删除账户 注销' },
+  { id: 'features', label: '功能', title: '功能与导航', icon: SlidersHorizontal, keywords: '饮食计划 每周饮食计划 侧栏 导航 显示 隐藏 功能 页面 开关' },
   { id: 'rank', label: '段位与成长', icon: Trophy, keywords: '段位 星级 进度 积分 餐次 阶梯' },
   { id: 'ai', label: 'AI 助手', title: 'AI 食谱助手', icon: Sparkles, keywords: '服务商 模型 Base URL API Key 保存 测试 配置' },
   { id: 'xhs', label: '小红书导入', icon: NotebookPen, keywords: '小红书 登录态 Cookie 笔记 导入' },
@@ -229,18 +230,6 @@ async function deleteAccount() {
           <div v-if="nicknameError" class="settings-error" role="alert">{{ nicknameError }}</div>
         </section>
 
-        <section class="settings-row settings-row-inline">
-          <div>
-            <h4>侧栏显示「饮食计划」</h4>
-            <p>在左侧导航栏显示每周饮食计划入口，方便安排本周三餐。</p>
-          </div>
-          <div class="settings-actions">
-            <button type="button" role="switch" :aria-checked="props.showMealPlan" :class="{ 'settings-primary': props.showMealPlan }" @click="emit('toggle-meal-plan', !props.showMealPlan)">
-              {{ props.showMealPlan ? '已开启' : '已隐藏' }}
-            </button>
-          </div>
-        </section>
-
         <form class="settings-row" @submit.prevent="changePassword">
           <h4>修改密码</h4>
           <p>更新密码后，其他设备需要重新登录。</p>
@@ -281,6 +270,20 @@ async function deleteAccount() {
             </div>
           </form>
           <div v-if="deleteError" class="settings-error" role="alert">{{ deleteError }}</div>
+        </section>
+      </template>
+
+      <template v-else-if="tab === 'features'">
+        <section class="settings-row settings-row-inline">
+          <div>
+            <h4>每周饮食计划</h4>
+            <p>在侧栏与手机底栏显示「饮食计划」页面入口，关闭后立即隐藏。</p>
+          </div>
+          <div class="settings-actions">
+            <button type="button" role="switch" :aria-checked="props.showMealPlan" :class="{ 'settings-primary': props.showMealPlan }" @click="emit('toggle-meal-plan', !props.showMealPlan)">
+              {{ props.showMealPlan ? '已开启' : '已关闭' }}
+            </button>
+          </div>
         </section>
       </template>
 
