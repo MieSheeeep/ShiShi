@@ -57,7 +57,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="current" class="daily-slit" role="region" aria-label="今日节气与推荐">
+  <div v-if="current" class="daily-slit" :data-tour="$attrs['data-tour']" role="region" aria-label="今日节气与推荐">
     <button ref="viewButton" type="button" class="daily-slit-main" @click="showEdition(current)">
       <span class="daily-slit-badge">{{ diary?.term || (isToday ? '今日' : '精选') }}</span>
       <span class="daily-slit-title">{{ current.name }} · {{ current.headline }}</span>

@@ -1,6 +1,6 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Check, Compass, KeyRound, LogOut, ShieldAlert, UserRound, X } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Check, Compass, NotebookPen, Search, ShieldAlert, Sparkles, Trophy, UserRound, X } from 'lucide-vue-next'
 import { api, clearToken } from '../recipeEditing'
 import { AI_PROVIDERS } from '../aiProviders'
 import { RANK_RULE, rankTiers } from '../kitchenQuest'
@@ -18,8 +18,33 @@ const passwordBusy = ref(false), passwordError = ref('')
 
 const deletePassword = ref(''), deleteBusy = ref(false), deleteError = ref(''), deleteConfirm = ref(false)
 
-const tab = ref(props.initialTab === 'settings' ? 'settings' : 'account')
-const levelOpen = ref(false)
+const settingsPages = [
+  { id: 'account', label: '账户', title: '账户与资料', icon: UserRound, keywords: '头像 昵称 用户名 修改密码 退出登录 删除账户 注销' },
+  { id: 'rank', label: '段位与成长', icon: Trophy, keywords: '段位 星级 进度 积分 餐次 阶梯' },
+  { id: 'ai', label: 'AI 助手', title: 'AI 食谱助手', icon: Sparkles, keywords: '服务商 模型 Base URL API Key 保存 测试 配置' },
+  { id: 'xhs', label: '小红书导入', icon: NotebookPen, keywords: '小红书 登录态 Cookie 笔记 导入' },
+  { id: 'guide', label: '新手引导', icon: Compass, keywords: '注册向导 重播 高亮 指引 教程' },
+]
+const dialog = ref(null), content = ref(null), search = ref('')
+const tab = ref('account')
+watch(() => props.initialTab, initial => {
+  if (initial === 'settings') tab.value = 'ai'
+  else tab.value = settingsPages.find(page => page.id === initial)?.id || 'account'
+}, { immediate: true })
+watch(tab, () => { if (content.value) content.value.scrollTop = 0 })
+const activePage = computed(() => settingsPages.find(page => page.id === tab.value))
+const visiblePages = computed(() => {
+  const terms = search.value.toLowerCase().trim().split(/\s+/)
+  return settingsPages.filter(page => {
+    const searchable = [page.label, page.title, page.keywords].join(' ').toLowerCase()
+    return terms.every(term => searchable.includes(term))
+  })
+})
+
+function closeFromBackdrop(event) {
+  const { left, right, top, bottom } = dialog.value.getBoundingClientRect()
+  if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) emit('close')
+}
 const LEVEL_CHARS = { bronze: '青', silver: '银', gold: '金', platinum: '铂', diamond: '钻', star: '耀', king: '王' }
 const ladder = computed(() => rankTiers(props.level))
 const tier = computed(() => {
@@ -85,6 +110,7 @@ async function resetAvatar() {
 }
 
 onMounted(async () => {
+  dialog.value.showModal()
   try {
     const data = await api('/ai/settings')
     base.value = data.base
@@ -92,6 +118,7 @@ onMounted(async () => {
     hint.value = data.key_hint
   } catch {}
 })
+onBeforeUnmount(() => dialog.value?.close())
 
 function choose(provider) {
   picked.value = provider.id
@@ -145,131 +172,169 @@ async function deleteAccount() {
 </script>
 
 <template>
-  <div class="overlay" @click.self="emit('close')">
-    <section class="modal account-panel">
-      <button class="close" aria-label="关闭" @click="emit('close')"><X /></button>
-      <div class="account-head">
-        <span class="modal-icon"><UserRound /></span>
-        <div class="account-head-text">
-          <div class="eyebrow">YOUR KITCHEN ACCOUNT</div>
-          <h2>账号管理</h2>
-          <p class="muted">{{ props.nickname || props.username }} · 数据只保存在这台电脑</p>
-        </div>
-      </div>
+  <dialog ref="dialog" class="claude-settings-modal" aria-labelledby="settings-title"
+    @cancel.prevent="emit('close')" @click.self="closeFromBackdrop">
+    <header class="settings-header">
+      <h2 id="settings-title">设置</h2>
+      <button class="settings-close" type="button" aria-label="关闭设置" autofocus @click="emit('close')">
+        <X :size="20" aria-hidden="true" />
+      </button>
+    </header>
 
-      <div class="account-tabs" role="tablist" aria-label="账号面板">
-        <button type="button" role="tab" :aria-selected="tab === 'account'" :class="{ chosen: tab === 'account' }" @click="tab = 'account'">账号管理</button>
-        <button type="button" role="tab" :aria-selected="tab === 'settings'" :class="{ chosen: tab === 'settings' }" @click="tab = 'settings'">设置</button>
-      </div>
-
-      <section v-if="tab === 'account'" class="account-block">
-        <h3><UserRound :size="16" /> 基础信息</h3>
-        <div class="avatar-editor">
-          <span class="avatar avatar-preview">
-            <img v-if="avatarUrl" :src="avatarUrl" alt="当前头像" />
-            <template v-else>{{ props.username?.slice(0, 1) }}</template>
-          </span>
-          <div class="avatar-actions">
-            <div class="base-line">
-              <button class="secondary" :class="{ 'is-saved': avatarSaved }" :disabled="avatarBusy" @click="avatarInput?.click()">{{ avatarBusy ? '上传中…' : avatarSaved ? '✓ 已更换' : '更换头像' }}</button>
-              <button v-if="avatarUrl" class="text-button" :disabled="avatarBusy" @click="resetAvatar">使用首字母</button>
-            </div>
-            <div class="nickname-line">
-              <label>昵称<input v-model="nickname" maxlength="24" placeholder="留空则显示用户名" /></label>
-              <button class="primary" :class="{ 'is-saved': nicknameSaved }" :disabled="nicknameBusy || nickname === (props.nickname || '')" @click="saveNickname">{{ nicknameBusy ? '保存中…' : nicknameSaved ? '✓ 已保存' : '保存昵称' }}</button>
-            </div>
-            <p class="avatar-hint">头像支持 JPG、PNG、WEBP，不超过 5 MB。</p>
-            <div v-if="nicknameError" class="alert" role="alert">{{ nicknameError }}</div>
-          </div>
-        </div>
-        <input ref="avatarInput" class="avatar-file" type="file" accept="image/jpeg,image/png,image/webp" @change="uploadAvatar" />
-        <div v-if="avatarError" class="alert" role="alert">{{ avatarError }}</div>
-      </section>
-
-      <section v-if="tab === 'account'" class="account-block level-block">
-        <div class="level-head">
-          <div class="level-main">
-            <span :class="['level-badge', 'is-' + tier.id]">{{ tier.char }}<em>{{ badgeStars }}</em></span>
-            <div class="level-text">
-              <span class="level-label">我的段位</span>
-              <strong class="level-title">{{ props.level?.title || tier.title }} · {{ stars }} 星</strong>
-              <p class="level-hint">{{ props.meals || 0 }} 餐已记录 · 当前 {{ points }} 分 · {{ progress.text }}</p>
-            </div>
-          </div>
-          <button class="secondary" @click="levelOpen = !levelOpen">{{ levelOpen ? '收起总览' : '段位总览' }}</button>
-        </div>
-        <div class="level-bar" aria-hidden="true"><span :style="{ width: progress.percent + '%' }"></span></div>
-        <ol v-if="levelOpen" class="level-ladder">
-          <li v-for="item in ladder" :key="item.id" :class="{ current: item.id === tier.id }">
-            <span :class="['level-badge', 'is-' + item.id]">{{ LEVEL_CHARS[item.id] || item.title.slice(0, 1) }}</span>
-            <div>
-              <strong>{{ item.title }}</strong>
-              <p>{{ item.min ? '累计 ' + item.min + ' 分' : '起始段位' }}</p>
-            </div>
-          </li>
-        </ol>
-        <p class="level-rule">{{ levelRule }}</p>
-      </section>
-
-      <section v-if="tab === 'settings'" class="account-block">
-        <h3><KeyRound :size="16" /> AI 接口</h3>
-        <p v-if="hint" class="muted small">当前 Key：{{ hint }}</p>
-        <div class="provider-picks">
-          <button v-for="provider in AI_PROVIDERS" :key="provider.id" type="button"
-            :class="['provider-pick', { picked: picked === provider.id }]" @click="choose(provider)">
-            {{ provider.name }}<Check v-if="picked === provider.id" :size="14" />
+    <aside class="settings-sidebar">
+      <label class="settings-search">
+        <Search :size="16" aria-hidden="true" />
+        <input v-model="search" type="search" aria-label="搜索设置" placeholder="搜索设置" />
+      </label>
+      <nav class="settings-nav" aria-label="设置分组">
+        <template v-for="item in visiblePages" :key="item.id">
+          <span v-if="item.id === 'ai' && !search.trim()" class="settings-nav-divider" aria-hidden="true"></span>
+          <button type="button" :aria-current="tab === item.id ? 'page' : undefined" @click="tab = item.id">
+            <component :is="item.icon" :size="17" aria-hidden="true" />
+            {{ item.label }}
           </button>
-        </div>
-        <label>API 地址<input v-model="base" placeholder="https://api.deepseek.com/v1" /></label>
-        <label>模型名<input v-model="model" placeholder="deepseek-chat" /></label>
-        <label>新的 API Key<input v-model="key" type="password" autocomplete="off" :placeholder="hint ? '留空则沿用当前 Key' : 'sk-…'"/></label>
-        <div v-if="aiError" class="alert" role="alert">{{ aiError }}</div>
-        <p v-if="aiOk" class="ai-ok">{{ aiOk }}</p>
-        <div class="ai-actions">
-          <button class="secondary" :disabled="testing || aiBusy" @click="verifyAi">{{ testing ? '验证中…' : '验证 Key' }}</button>
-          <button class="primary" :class="{ 'is-saved': aiSaved }" :disabled="aiBusy || !base.trim() || !model.trim()" @click="saveAi">{{ aiBusy ? '保存中…' : aiSaved ? '✓ 已保存' : '保存 AI 配置' }}</button>
-        </div>
-      </section>
-
-      <XhsLogin v-if="tab === 'settings'" />
-
-      <section v-if="tab === 'account'" class="account-block">
-        <h3>修改密码</h3>
-        <p class="account-username">当前用户名：{{ props.username }}（不可修改）</p>
-        <label>当前密码<input v-model="oldPassword" type="password" autocomplete="current-password" /></label>
-        <label>新密码<input v-model="newPassword" type="password" autocomplete="new-password" placeholder="至少 6 位" /></label>
-        <label>确认新密码<input v-model="confirmPassword" type="password" autocomplete="new-password" /></label>
-        <div v-if="passwordError" class="alert" role="alert">{{ passwordError }}</div>
-        <button class="primary wide" :class="{ 'is-saved': passwordSaved }" :disabled="passwordBusy || !oldPassword || !newPassword" @click="changePassword">{{ passwordBusy ? '更新中…' : passwordSaved ? '✓ 已更新' : '更新密码' }}</button>
-      </section>
-
-      <section v-if="tab === 'account'" class="account-block">
-        <h3><Compass :size="16" /> 新手引导</h3>
-        <p class="muted small">重新开启首次进入各页面的讲解卡片，并可再次挑选新手推荐菜谱。</p>
-        <button class="secondary wide" @click="emit('replay-onboarding')">重播新手引导</button>
-      </section>
-
-      <section v-if="tab === 'account'" class="account-block">
-        <h3><LogOut :size="16" /> 登录状态</h3>
-        <p class="muted small">退出后需要重新输入用户名和密码，数据仍保存在本机。</p>
-        <button class="secondary wide" @click="emit('logout')">退出登录</button>
-      </section>
-
-      <section v-if="tab === 'account'" class="account-block danger-block">
-        <h3><ShieldAlert :size="16" /> 注销账号</h3>
-        <p class="muted small">删除后，食谱、标签、采购清单与设置都会从本机永久移除，无法恢复。</p>
-        <template v-if="!deleteConfirm">
-          <button class="danger-outline wide" @click="deleteConfirm=true">注销账号</button>
         </template>
-        <template v-else>
-          <label>输入密码确认<input v-model="deletePassword" type="password" autocomplete="current-password" /></label>
-          <div v-if="deleteError" class="alert" role="alert">{{ deleteError }}</div>
-          <div class="ai-actions">
-            <button class="secondary" @click="deleteConfirm=false;deleteError='';deletePassword=''">再想想</button>
-            <button class="danger-solid" :disabled="deleteBusy || !deletePassword" @click="deleteAccount">{{ deleteBusy ? '删除中…' : '确认永久删除' }}</button>
+        <p v-if="!visiblePages.length" class="settings-no-results" role="status">没有找到相关设置</p>
+      </nav>
+    </aside>
+
+    <div ref="content" class="settings-content">
+      <h3 class="settings-page-title">{{ activePage.title }}</h3>
+
+      <template v-if="tab === 'account'">
+        <section class="settings-row settings-row-inline">
+          <div>
+            <h4>头像</h4>
+            <p>支持 JPG、PNG、WEBP，最大 5 MB。</p>
           </div>
-        </template>
+          <div class="settings-actions">
+            <span class="settings-avatar">
+              <img v-if="avatarUrl" :src="avatarUrl" alt="当前头像" />
+              <template v-else>{{ props.username?.slice(0, 1) }}</template>
+            </span>
+            <button type="button" :class="{ 'is-saved': avatarSaved }" :disabled="avatarBusy" @click="avatarInput?.click()">{{ avatarBusy ? '上传中…' : avatarSaved ? '已更换' : '更换头像' }}</button>
+            <button v-if="avatarUrl" type="button" :disabled="avatarBusy" @click="resetAvatar">使用首字母</button>
+            <input ref="avatarInput" hidden type="file" accept="image/jpeg,image/png,image/webp" @change="uploadAvatar" />
+          </div>
+          <div v-if="avatarError" class="settings-error" role="alert">{{ avatarError }}</div>
+        </section>
+
+        <section class="settings-row">
+          <h4>昵称</h4>
+          <p>用户名为 {{ props.username }}。昵称留空时显示用户名。</p>
+          <form class="settings-inline-form" @submit.prevent="saveNickname">
+            <input v-model="nickname" aria-label="昵称" maxlength="24" placeholder="输入昵称" />
+            <button type="submit" class="settings-primary" :class="{ 'is-saved': nicknameSaved }" :disabled="nicknameBusy || nickname === (props.nickname || '')">{{ nicknameBusy ? '保存中…' : nicknameSaved ? '已保存' : '保存昵称' }}</button>
+          </form>
+          <div v-if="nicknameError" class="settings-error" role="alert">{{ nicknameError }}</div>
+        </section>
+
+        <form class="settings-row" @submit.prevent="changePassword">
+          <h4>修改密码</h4>
+          <p>更新密码后，其他设备需要重新登录。</p>
+          <div class="settings-fields">
+            <label>当前密码<input v-model="oldPassword" type="password" autocomplete="current-password" required /></label>
+            <label>新密码<input v-model="newPassword" type="password" autocomplete="new-password" placeholder="至少 6 位" required /></label>
+            <label>确认新密码<input v-model="confirmPassword" type="password" autocomplete="new-password" required /></label>
+          </div>
+          <div v-if="passwordError" class="settings-error" role="alert">{{ passwordError }}</div>
+          <div class="settings-actions">
+            <button type="submit" class="settings-primary" :class="{ 'is-saved': passwordSaved }" :disabled="passwordBusy || !oldPassword || !newPassword || !confirmPassword">{{ passwordBusy ? '更新中…' : passwordSaved ? '已更新' : '更新密码' }}</button>
+          </div>
+        </form>
+
+        <section class="settings-row settings-row-inline">
+          <div>
+            <h4>登录状态</h4>
+            <p>退出后需要重新输入用户名和密码。</p>
+          </div>
+          <div class="settings-actions"><button type="button" @click="emit('logout')">退出登录</button></div>
+        </section>
+
+        <section class="settings-row settings-danger">
+          <div class="settings-row-inline">
+            <div>
+              <h4><ShieldAlert :size="16" aria-hidden="true" /> 删除账户</h4>
+              <p>永久移除本账户的食谱、标签、采购清单和设置。</p>
+            </div>
+            <div v-if="!deleteConfirm" class="settings-actions">
+              <button type="button" class="settings-danger-button" @click="deleteConfirm = true">删除账户</button>
+            </div>
+          </div>
+          <form v-if="deleteConfirm" class="settings-fields" @submit.prevent="deleteAccount">
+            <label>输入密码确认<input v-model="deletePassword" type="password" autocomplete="current-password" required /></label>
+            <div class="settings-actions">
+              <button type="button" :disabled="deleteBusy" @click="deleteConfirm = false; deleteError = ''; deletePassword = ''">取消</button>
+              <button type="submit" class="settings-danger-button" :disabled="deleteBusy || !deletePassword">{{ deleteBusy ? '删除中…' : '确认永久删除' }}</button>
+            </div>
+          </form>
+          <div v-if="deleteError" class="settings-error" role="alert">{{ deleteError }}</div>
+        </section>
+      </template>
+
+      <template v-else-if="tab === 'rank'">
+        <section class="settings-row">
+          <div class="settings-rank-main">
+            <span :class="['level-badge', 'is-' + tier.id]" aria-hidden="true">{{ tier.char }}<em>{{ badgeStars }}</em></span>
+            <div>
+              <h4>{{ props.level?.title || tier.title }} · {{ stars }} 星</h4>
+              <p>{{ props.meals || 0 }} 餐已记录 · 当前 {{ points }} 分</p>
+            </div>
+          </div>
+          <progress class="settings-rank-progress" :value="progress.percent" max="100" aria-label="段位成长进度" />
+          <p>{{ progress.text }}</p>
+        </section>
+        <section class="settings-row">
+          <h4>段位阶梯</h4>
+          <ol class="settings-rank-ladder">
+            <li v-for="item in ladder" :key="item.id" :aria-current="item.id === tier.id ? 'step' : undefined">
+              <span :class="['level-badge', 'is-' + item.id]" aria-hidden="true">{{ LEVEL_CHARS[item.id] || item.title.slice(0, 1) }}</span>
+              <strong>{{ item.title }}</strong>
+              <span>{{ item.min ? '累计 ' + item.min + ' 分' : '起始段位' }}</span>
+            </li>
+          </ol>
+          <p>{{ levelRule }}</p>
+        </section>
+      </template>
+
+      <template v-else-if="tab === 'ai'">
+        <section class="settings-row">
+          <h4>服务商</h4>
+          <div class="settings-providers">
+            <button v-for="provider in AI_PROVIDERS" :key="provider.id" type="button"
+              :aria-pressed="picked === provider.id" @click="choose(provider)">
+              {{ provider.name }} <Check v-if="picked === provider.id" :size="14" aria-hidden="true" />
+            </button>
+          </div>
+        </section>
+        <form class="settings-row" @submit.prevent="saveAi">
+          <h4>连接配置</h4>
+          <p v-if="hint">当前 Key：{{ hint }}</p>
+          <div class="settings-fields">
+            <label>Base URL<input v-model="base" placeholder="https://api.deepseek.com/v1" /></label>
+            <label>模型名称<input v-model="model" placeholder="deepseek-chat" /></label>
+            <label>API Key<input v-model="key" type="password" autocomplete="off" :placeholder="hint ? '留空则沿用当前 Key' : 'sk-…'" /></label>
+          </div>
+          <div v-if="aiError" class="settings-error" role="alert">{{ aiError }}</div>
+          <p v-if="aiOk" class="settings-success" role="status">{{ aiOk }}</p>
+          <div class="settings-actions">
+            <button type="button" :disabled="testing || aiBusy" @click="verifyAi">{{ testing ? '测试中…' : '测试 API Key' }}</button>
+            <button type="submit" class="settings-primary" :class="{ 'is-saved': aiSaved }" :disabled="testing || aiBusy || !base.trim() || !model.trim()">{{ aiBusy ? '保存中…' : aiSaved ? '已保存' : '保存 AI 配置' }}</button>
+          </div>
+        </form>
+      </template>
+
+      <div v-show="tab === 'xhs'" class="settings-row">
+        <KeepAlive><XhsLogin v-if="tab === 'xhs'" /></KeepAlive>
+      </div>
+
+      <section v-if="tab === 'guide'" class="settings-row settings-row-inline">
+        <div>
+          <h4>重播新手引导</h4>
+          <p>重新体验 4 步注册向导，并恢复各页面的 24 步交互高亮指引。</p>
+        </div>
+        <div class="settings-actions"><button type="button" @click="emit('replay-onboarding')">重播新手引导</button></div>
       </section>
-    </section>
-  </div>
+    </div>
+  </dialog>
 </template>

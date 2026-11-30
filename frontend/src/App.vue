@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import RecipeEditor from './components/RecipeEditor.vue'
 import RecipeDetail from './components/RecipeDetail.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
@@ -24,12 +24,34 @@ import { loadOnboarding, saveOnboarding, markWelcomeDone, shouldShowPageGuide, m
 import { menuRecipes, restoreMenu, saveMenu } from './menuSelection'
 import { setAtHome, editAmount } from './shoppingState'
 import { notify, toast } from './toast'
-import { Leaf, Refrigerator, ShoppingBasket, Plus, Search, ArrowUpRight, Clock3, X, Check, Link, Pencil, Trash2, ArrowRight, ChefHat, Flame, Download, Sparkles, House, NotebookPen } from 'lucide-vue-next'
-const page=ref('recipes'), recipes=ref([]), query=ref(''), activeTags=ref([]), catalog=ref({groups:[],tags:[]}), tagManager=ref(false), selected=ref([]), detail=ref(null), editor=ref(null), importer=ref(false), url=ref(''), keyword=ref(''), aiPrompt=ref(''), importMeta=ref(null), busy=ref(false), notice=ref(''), error=ref(''), shopping=ref([]), have=ref([]), staples=ref([]), pantryStart=ref('inventory'), done=ref({}), barClosed=ref(false)
+import { Leaf, Refrigerator, ShoppingBasket, Plus, Search, ArrowUpRight, Clock3, X, Check, Link, Pencil, Trash2, ArrowRight, ChefHat, Flame, Download, Sparkles, House, NotebookPen, Settings, Trophy, Compass, LogOut, ChevronsUpDown, PanelLeftClose, PanelLeftOpen } from 'lucide-vue-next'
+const VALID_PAGES = ['recipes', 'pantry', 'today', 'records', 'menu', 'shopping']
+function readHashPage() {
+  const raw = (typeof window !== 'undefined' ? window.location.hash : '').replace(/^#\/?/, '')
+  return VALID_PAGES.includes(raw) ? raw : 'recipes'
+}
+const page=ref(readHashPage()), recipes=ref([]), query=ref(''), activeTags=ref([]), catalog=ref({groups:[],tags:[]}), tagManager=ref(false), selected=ref([]), detail=ref(null), editor=ref(null), importer=ref(false), url=ref(''), keyword=ref(''), aiPrompt=ref(''), importMeta=ref(null), busy=ref(false), notice=ref(''), error=ref(''), shopping=ref([]), have=ref([]), staples=ref([]), pantryStart=ref('inventory'), done=ref({}), barClosed=ref(false)
+const sidebarCollapsed = ref((() => { try { return localStorage.getItem('shishi-sidebar-collapsed') === '1' } catch { return false } })())
+function toggleSidebar() {
+  sidebarCollapsed.value = !sidebarCollapsed.value
+  try { localStorage.setItem('shishi-sidebar-collapsed', sidebarCollapsed.value ? '1' : '0') } catch {}
+}
+function syncFromHash() {
+  const target = readHashPage()
+  if (page.value !== target) page.value = target
+}
+watch(page, value => {
+  if (typeof window !== 'undefined' && VALID_PAGES.includes(value)) {
+    const nextHash = `#/${value}`
+    if (window.location.hash !== nextHash) window.history.pushState(null, '', nextHash)
+  }
+})
 const journal=useCookingJournal(), journalStarting=ref(false)
 const deleteTarget=ref(null), deleteBusy=ref(false), deleteError=ref('')
 const cookingBusy=computed(()=>busy.value||journalStarting.value||journal.finalizing||journal.saving)
 const accountOpen=ref(false), accountTab=ref('account'), aiDishes=ref([]), aiBusy=ref(false), aiError=ref(''), aiOpen=ref(true)
+const accountPopoverOpen = ref(false)
+const accountProfile = ref(null), accountTrigger = ref(null)
 const user=ref(null), authReady=ref(false), avatarUrl=ref(''), nickname=ref('')
 const onboarding=ref(loadOnboarding()), welcomeOpen=ref(false), newAccount=ref(false), recipesReady=ref(false)
 const tonightOpen=ref(false)
@@ -69,7 +91,7 @@ async function completeWelcome(data){
 }
 function dismissPageGuide(){syncOnboarding(markPageSeen(onboarding.value,page.value))}
 function mutePageGuides(){syncOnboarding(muteAllGuides(onboarding.value))}
-function replayOnboarding(){if(!user.value)return;onboarding.value=resetOnboarding(user.value.id);accountOpen.value=false;welcomeOpen.value=true}
+function replayOnboarding(){if(!user.value)return;accountPopoverOpen.value=false;onboarding.value=resetOnboarding(user.value.id);accountOpen.value=false;welcomeOpen.value=true}
 const nav=[['recipes','首页',House,'首页'],['pantry','按食材搜菜',Refrigerator,'搜菜'],['today','厨房闯关',Flame,'闯关'],['records','下厨记录',NotebookPen,'记录']]
 const pageLabel=computed(()=>({menu:'本次菜单',shopping:'采购清单'})[page.value]||nav.find(n=>n[0]===page.value)?.[1])
 const selectionPage = computed(() => page.value === 'recipes' || page.value === 'pantry')
@@ -116,9 +138,21 @@ async function authenticated(data){
   await start()
 }
 async function boot(){if(!getToken()){authReady.value=true;return}try{user.value=await api('/auth/me')}catch{clearToken()}authReady.value=true;if(user.value){onboarding.value=loadOnboarding(user.value.id);await start()}}
-async function signOut(){try{await api('/auth/logout','POST')}catch{}clearToken();leave()}
+async function signOut(){accountPopoverOpen.value=false;try{await api('/auth/logout','POST')}catch{}clearToken();leave()}
 onUnauthorized(leave)
 onMounted(boot)
+onMounted(() => {
+  document.addEventListener('pointerdown', dismissOutsideAccount)
+  document.addEventListener('keydown', handleAccountShortcut)
+  window.addEventListener('hashchange', syncFromHash)
+  window.addEventListener('popstate', syncFromHash)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', dismissOutsideAccount)
+  document.removeEventListener('keydown', handleAccountShortcut)
+  window.removeEventListener('hashchange', syncFromHash)
+  window.removeEventListener('popstate', syncFromHash)
+})
 function sourceLabel(recipe){return recipe.source.platform==='xiaohongshu'?'小红书':recipe.source.platform==='douguo'?'豆果美食':(recipe.source.author==='掌勺计划示例'||recipe.source.author==='食拾示例')?'内置示例':(recipe.source.author==='掌勺计划精选'||recipe.source.author==='食拾精选')?'掌勺计划精选':recipe.source.author==='AI 生成草稿'?'AI 生成':'手动录入'}
 function edit(r){editor.value=JSON.parse(JSON.stringify(r||blankRecipe()));importMeta.value=null;detail.value=null;error.value=''}
 async function importLink(){busy.value=true;error.value='';try{editor.value=await api('/imports','POST',{url:url.value});importMeta.value=null;importer.value=false;flash('已提取，请核对材料和步骤后保存')}catch(e){error.value=e.message}finally{busy.value=false}}
@@ -173,8 +207,34 @@ async function removePicked(){busy.value=true;error.value='';try{const ids=picke
 function goPantry(){pantryStart.value='match';page.value='pantry'}
 async function generate(){busy.value=true;clearConfirm.value=false;cancelConfirm.value=false;try{shopping.value=await api('/shopping','POST',{ids:selected.value});page.value='shopping';detail.value=null;flash('已合并采购清单')}catch(e){error.value=e.message}finally{busy.value=false}}
 async function aiSuggest(){aiBusy.value=true;aiError.value='';try{const data=await api('/ai/suggest','POST',{ingredients:have.value,staples:staples.value});aiDishes.value=data.dishes;aiOpen.value=true}catch(e){aiError.value=e.message}finally{aiBusy.value=false}}
-async function openAiSettings(){accountTab.value='settings';accountOpen.value=true}
-function openAccount(){accountTab.value='account';accountOpen.value=true}
+function showAccountSettings(tab) {
+  if (accountPopoverOpen.value) accountTrigger.value?.focus()
+  accountPopoverOpen.value = false
+  accountTab.value = tab
+  accountOpen.value = true
+}
+function openAiSettings() { showAccountSettings('settings') }
+function openAccount() { showAccountSettings('account') }
+function dismissOutsideAccount(event) {
+  if (accountPopoverOpen.value && !accountProfile.value?.contains(event.target)) accountPopoverOpen.value = false
+}
+function handleAccountShortcut(event) {
+  if (event.defaultPrevented || event.isComposing || !user.value) return
+  if (event.key === 'Escape' && accountPopoverOpen.value) {
+    event.preventDefault()
+    accountPopoverOpen.value = false
+    accountTrigger.value?.focus()
+  } else if (event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && event.key === ',') {
+    event.preventDefault()
+    if (!event.repeat) openAccount()
+  } else if (event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && event.key.toLowerCase() === 'b') {
+    event.preventDefault()
+    if (!event.repeat) toggleSidebar()
+  }
+}
+watch(user, current => {
+  if (!current) accountPopoverOpen.value = false
+})
 async function persist(){shoppingSaving.value=true;try{await api('/shopping','PUT',{items:shopping.value})}catch(e){error.value='清单保存失败：'+e.message}finally{shoppingSaving.value=false}}
 function markHome(item,value){if(shoppingSaving.value)return;Object.assign(item,setAtHome(item,value));clearConfirm.value=false;persist()}
 function amountChanged(item){Object.assign(item,editAmount(item,item.amount));clearConfirm.value=false;persist()}
@@ -187,20 +247,45 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
 <div v-if="!authReady" class="auth-screen"><CraftLoader label="正在推开厨房门…" /></div>
 <LoginView v-else-if="!user" @authenticated="authenticated"/>
 <div v-else class="layout" :class="{
+  'sidebar-collapsed': sidebarCollapsed,
   'has-selection-bar': (hasSelection && !barClosed) || (managing && page === 'recipes'),
   'has-selection-tab': hasSelection && barClosed,
   'has-cooking-pill': showCookingPill,
 }">
   <aside class="sidebar">
-    <a class="brand" href="#" @click.prevent="page='recipes'"><span class="brand-symbol"><KitchenArtwork /></span><span>掌勺计划<small>CHEF PLAN</small></span></a>
-    <div class="mobile-profile"><span class="mobile-nickname">{{ nickname || user.username }}</span><button class="mobile-avatar" @click="openAccount" :aria-label="'账号管理：' + (nickname || user.username)" title="账号管理"><img v-if="avatarUrl" :src="avatarUrl" alt="" /><template v-else>{{ (nickname || user.username).slice(0, 1) }}</template></button></div>
+    <a class="brand" href="#/recipes" @click.prevent="navigate('recipes')"><span class="brand-symbol"><KitchenArtwork /></span><span class="brand-text">掌勺计划<small>CHEF PLAN</small></span></a>
+    <div class="mobile-profile"><span class="mobile-nickname">{{ nickname || user.username }}</span><button class="mobile-avatar" @click="openAccount" :aria-label="'设置：' + (nickname || user.username)" title="设置"><img v-if="avatarUrl" :src="avatarUrl" alt="" /><template v-else>{{ (nickname || user.username).slice(0, 1) }}</template></button></div>
     <p class="sidebar-label">我的厨房</p>
-    <nav aria-label="厨房导航"><button v-for="[id,label,icon,shortLabel] in nav" :key="id" :class="{active:page===id}" :aria-current="page===id?'page':undefined" @click="navigate(id)" :aria-label="label"><component :is="icon" :size="19"/><span class="nav-label">{{label}}</span><span class="mobile-nav-label" aria-hidden="true">{{shortLabel}}</span></button></nav>
-    <div class="sidebar-note"><span>一餐一饭，好好生活。</span><p>把散落的好味道，<br>收进自己的小厨房。</p><Leaf :size="40" stroke-width="1"/></div>
-    <div class="profile"><button class="avatar craft-tip-below" @click="openAccount" aria-label="账号管理" data-tip="账号管理、段位与引导"><img v-if="avatarUrl" :src="avatarUrl" alt="我的头像"/><template v-else>{{user.username.slice(0,1)}}</template></button><div class="profile-meta"><strong>{{nickname||user.username}}</strong><small class="profile-level">{{journal.summary.level.title}} · {{journal.summary.level.stars}} 星</small></div></div>
+    <nav aria-label="厨房导航"><button v-for="[id,label,icon,shortLabel] in nav" :key="id" :class="{active:page===id}" :aria-current="page===id?'page':undefined" :title="sidebarCollapsed ? label : undefined" @click="navigate(id)" :aria-label="label"><component :is="icon" :size="19"/><span class="nav-label">{{label}}</span><span class="mobile-nav-label" aria-hidden="true">{{shortLabel}}</span></button></nav>
+    <div ref="accountProfile" class="profile">
+      <button ref="accountTrigger" class="profile-trigger" type="button" aria-label="账户选项"
+        :aria-expanded="accountPopoverOpen" :aria-controls="accountPopoverOpen ? 'account-popover' : undefined"
+        @click="accountPopoverOpen = !accountPopoverOpen">
+        <span class="avatar" aria-hidden="true"><img v-if="avatarUrl" :src="avatarUrl" alt="" /><template v-else>{{ user.username.slice(0, 1) }}</template></span>
+        <span class="profile-meta"><strong>{{ nickname || user.username }}</strong><small class="profile-level">{{ journal.summary.level.title }} · {{ journal.summary.level.stars }} 星</small></span>
+        <ChevronsUpDown class="profile-chevron" :size="15" aria-hidden="true" />
+      </button>
+      <div v-if="accountPopoverOpen" id="account-popover" class="account-popover" role="group" aria-label="账户选项">
+        <p class="account-popover-user" :title="user.username">{{ user.username }}</p>
+        <button type="button" aria-keyshortcuts="Control+," @click="openAccount"><Settings :size="16" aria-hidden="true" /> 设置 <kbd>Ctrl+,</kbd></button>
+        <button type="button" @click="showAccountSettings('rank')"><Trophy :size="16" aria-hidden="true" /> 我的段位 <small class="account-popover-rank">{{ journal.summary.level.title }} · {{ journal.summary.level.stars }} 星</small></button>
+        <button type="button" @click="openAiSettings"><Sparkles :size="16" aria-hidden="true" /> AI 与小红书</button>
+        <button type="button" @click="replayOnboarding"><Compass :size="16" aria-hidden="true" /> 重播新手引导</button>
+        <hr />
+        <button type="button" @click="signOut"><LogOut :size="16" aria-hidden="true" /> 退出登录</button>
+      </div>
+    </div>
   </aside>
   <main>
-    <header class="topbar"><span>我的厨房 <span class="slash">/</span> {{pageLabel}}</span><span class="top-right"><span class="top-tip"><Leaf :size="14"/> 每一份收藏，都是下一餐的灵感</span><button class="top-account top-account-btn" @click="openAccount" title="账号管理"><i></i>{{user.username}}</button></span></header>
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="sidebar-toggle-btn" :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" :title="sidebarCollapsed ? '展开侧边栏 (Ctrl+B)' : '收起侧边栏 (Ctrl+B)'" @click="toggleSidebar">
+          <PanelLeftOpen v-if="sidebarCollapsed" :size="18" aria-hidden="true" />
+          <PanelLeftClose v-else :size="18" aria-hidden="true" />
+        </button>
+        <span>我的厨房 <span class="slash">/</span> {{pageLabel}}</span>
+      </div>
+    </header>
     <div class="content">
       <SpotlightTour v-if="showPageGuide" :key="page" :page="page" @dismiss="dismissPageGuide" @mute-all="mutePageGuides" />
       <div v-if="error&&!editor&&!importer" class="alert" role="alert">{{error}}<button @click="error=''">×</button></div>
@@ -293,57 +378,6 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
 .ai-setup{padding:34px 36px;max-height:88vh;overflow:auto}
 .ai-setup label{margin-top:12px}
 .ai-later{display:block;margin:14px auto 0;font-size:12px}
-.account-panel{padding:34px 36px;max-height:88vh;overflow:auto}
-.account-head{display:flex;align-items:center;gap:16px}
-.base-line{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.base-line .secondary,.base-line .text-button{margin:0}
-.account-username{margin:4px 0 12px;font-size:12.5px;color:#3f4a36}
-.account-panel .nickname-line{display:flex;align-items:flex-end;gap:8px;margin:0}
-.account-panel .nickname-line label{flex:1;min-width:0;margin:0}
-.account-panel .nickname-line input{min-height:44px;width:100%}
-.account-panel .nickname-line .primary{flex:none;margin:0;height:44px;padding:0 18px;white-space:nowrap}
-.nickname-ok{margin:0;font-size:11px;color:#57783f}
-.account-head .modal-icon{margin-bottom:0;flex:none}
-.account-head-text{min-width:0}
-.account-head-text h2{margin:2px 0 4px}
-.account-head-text .muted{margin:0;font-size:11px}
-.level-head{display:flex;align-items:center;justify-content:space-between;gap:14px}
-.level-head .secondary{flex:none;margin:0}
-.level-label{display:block;font-size:10px;letter-spacing:.12em;color:#98a08e}
-.level-title{display:block;margin-top:3px;font-size:17px;font-family:'Noto Serif SC',Georgia,serif}
-.level-hint{margin:4px 0 0;font-size:11px;color:#8b937f}
-.level-bar{margin-top:12px;height:6px;border-radius:999px;background:#eceee5;overflow:hidden}
-.level-bar span{display:block;height:100%;border-radius:999px;background:#8fa676;transition:width .3s ease}
-.level-ladder{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
-.level-ladder li{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1px solid #eceee5;border-radius:9px}
-.level-ladder li.current{border-color:#9aa88a;background:#f7f8f2}
-.level-main{display:flex;align-items:center;gap:12px;min-width:0}
-.level-text{min-width:0}
-.level-badge{position:relative;flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;color:#fff;font-size:24px;font-family:'Noto Serif SC',Georgia,serif;letter-spacing:0;box-shadow:inset 0 -6px 12px rgba(0,0,0,.12)}
-.level-badge em{position:absolute;right:-6px;bottom:-7px;font-style:normal;font-size:9px;letter-spacing:1px;color:#b07c26;background:#fff;border:1px solid #eadfc8;border-radius:999px;padding:1px 5px}
-.level-badge.is-bronze{background:linear-gradient(135deg,#a97655,#6d4632)}
-.level-badge.is-silver{background:linear-gradient(135deg,#c2cbd2,#87939d)}
-.level-badge.is-gold{background:linear-gradient(135deg,#e6bb63,#b17f28)}
-.level-badge.is-platinum{background:linear-gradient(135deg,#7ecdc6,#3d8d88)}
-.level-badge.is-diamond{background:linear-gradient(135deg,#93bdea,#4a7fc1)}
-.level-badge.is-star{background:linear-gradient(135deg,#a291e6,#6952bd)}
-.level-badge.is-king{background:linear-gradient(135deg,#eab254,#a4551d)}
-.level-ladder .level-badge{width:28px;height:28px;border-radius:8px;font-size:14px;box-shadow:none}
-.level-ladder .level-badge em{display:none}
-.level-ladder strong{font-size:12.5px}
-.level-ladder p{margin:2px 0 0;font-size:11px;line-height:1.6;color:#8b937f}
-.level-rule{margin:12px 0 0;font-size:11px;color:#8b937f}
-.account-tabs{display:flex;gap:6px;margin:18px 0 4px;padding:4px;border:1px solid #eceee5;border-radius:10px;background:#f7f8f2}
-.account-tabs button{flex:1;padding:9px 12px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:13px;font-weight:600;color:#7c8571;cursor:pointer}
-.account-tabs button.chosen{background:#fff;color:#3f5334;box-shadow:0 1px 3px rgba(76,83,58,.12)}
-.account-block{margin-top:22px;padding-top:18px;border-top:1px solid #eceee5}
-.account-block h3{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:15px}
-.account-block label{margin-top:10px}
-.account-block .small{margin:0 0 10px;font-size:11px;color:#8b937f}
-.danger-block h3{color:#a4442f}
-.danger-outline{width:100%;margin-top:8px;padding:12px;border:1.5px solid #c96a52;border-radius:8px;background:#fff;color:#a4442f;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
-.danger-solid{flex:1;padding:12px;border:0;border-radius:8px;background:#b4543c;color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
-.danger-solid:disabled{opacity:.45;cursor:not-allowed}
 .top-right{display:flex;align-items:center;gap:18px}
 .top-account{display:flex;align-items:center;gap:8px;font-size:11px;color:#5d6f5f}
 .top-account-btn{border:0;background:transparent;padding:4px 6px;border-radius:6px;cursor:pointer;font:inherit}
@@ -352,20 +386,6 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
 .mobile-profile{display:none}
 .app-toast{z-index:80}
 .primary.is-saved,.secondary.is-saved{background:#6f8f5f;border-color:#6f8f5f;color:#fff}
-.profile{flex-wrap:wrap}
-.profile .avatar{border:0;padding:0;overflow:hidden;cursor:pointer;font-size:19px;width:48px;height:48px;transition:box-shadow .15s ease}
-.profile .avatar:hover{box-shadow:0 0 0 2px rgba(198,97,63,.35)}
-.profile .avatar img{width:100%;height:100%;object-fit:cover;display:block}
-.profile-meta{display:grid;gap:4px;min-width:0}
-.profile-meta strong{font-size:12.5px;font-weight:600;color:var(--ink,#191816);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.profile-meta .profile-level{margin:0;font-size:10.5px;color:#897755}
-.avatar-editor{display:grid;grid-template-columns:62px minmax(0,1fr);gap:16px;align-items:start;margin-top:12px}
-.account-panel .avatar-preview{width:62px;height:62px;font-size:24px;overflow:hidden;background:#ece6d8;color:#897755;font-family:serif;border-radius:50%;display:grid;place-items:center}
-.account-panel .avatar-preview img{width:100%;height:100%;object-fit:cover;display:block}
-.avatar-actions{display:grid;gap:8px;min-width:0}
-.avatar-actions .secondary{margin:0}
-.avatar-actions .avatar-hint{margin:0;font-size:11px;color:#8b937f}
-.avatar-file{display:none}
 .auth-screen{min-height:100vh;display:grid;place-items:center;background:#f8f9f5}
 .card-art.has-cover{background:#e9ece2}
 .card-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}

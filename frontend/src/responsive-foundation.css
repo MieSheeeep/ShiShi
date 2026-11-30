@@ -418,3 +418,137 @@
     min-height: var(--touch-min);
   }
 }
+
+/* Freeze layout-shift across tabs + subtle sidebar botanical watermark + collapsible desktop sidebar */
+html {
+  scrollbar-gutter: stable;
+}
+
+main,
+.kitchen-page,
+.fridge-page,
+.fridge-shell,
+.kj,
+.kj-workspace,
+.kj-footprints,
+.kj-repertoire-view {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Prevent jarring whole-card shrink on click */
+.recipe-card:active,
+.kj-card:active,
+.starter-card:active {
+  transform: none !important;
+}
+
+.topbar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sidebar-toggle-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 8px;
+  color: #5b6a5e;
+  background: transparent;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.sidebar-toggle-btn:hover {
+  background: rgba(46, 89, 69, 0.08);
+  color: #1f3d31;
+}
+
+@media (min-width: 1024px) {
+  .sidebar {
+    transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), padding 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    overflow: visible;
+  }
+
+  /* Subtle botanical watermark along the lower deep-pine sidebar instead of text box */
+  .sidebar::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 74px 0;
+    height: 220px;
+    pointer-events: none;
+    opacity: 0.065;
+    background-repeat: no-repeat;
+    background-position: center bottom;
+    background-size: 168px auto;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 200' fill='none' stroke='%23f6e9d2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M90 188C88 142 96 102 118 52'/%3E%3Cpath d='M96 144c-26-4-42-22-40-40 20 0 36 14 40 40Z'/%3E%3Cpath d='M102 114c24-6 40-24 38-42-20 2-36 16-38 42Z'/%3E%3Cpath d='M110 82c-20-6-32-22-28-38 18 4 28 18 28 38Z'/%3E%3Cpath d='M62 174c-12-10 8-14 2-26m16 24c10-10-8-14 0-26'/%3E%3C/svg%3E");
+  }
+
+  .sidebar .profile {
+    margin-top: auto;
+    position: relative;
+    z-index: 2;
+  }
+
+  main {
+    transition: margin-left 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .layout.sidebar-collapsed {
+    --sidebar-width: 72px;
+  }
+
+  .layout.sidebar-collapsed .sidebar {
+    width: 72px;
+    padding: 24px 10px 18px;
+    align-items: center;
+  }
+
+  .layout.sidebar-collapsed .sidebar::after {
+    opacity: 0;
+  }
+
+  .layout.sidebar-collapsed .sidebar .brand {
+    padding: 0;
+    justify-content: center;
+  }
+
+  .layout.sidebar-collapsed .sidebar .brand-text,
+  .layout.sidebar-collapsed .sidebar .sidebar-label,
+  .layout.sidebar-collapsed .sidebar nav .nav-label,
+  .layout.sidebar-collapsed .sidebar .profile-meta,
+  .layout.sidebar-collapsed .sidebar .profile-chevron {
+    display: none;
+  }
+
+  .layout.sidebar-collapsed .sidebar nav {
+    width: 100%;
+    margin-top: 24px;
+  }
+
+  .layout.sidebar-collapsed .sidebar nav button {
+    justify-content: center;
+    padding: 10px;
+  }
+
+  .layout.sidebar-collapsed .sidebar .profile {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+
+  .layout.sidebar-collapsed .sidebar .profile-trigger {
+    width: auto;
+    padding: 4px;
+    justify-content: center;
+  }
+
+  .layout.sidebar-collapsed .account-popover {
+    left: 62px;
+    bottom: 8px;
+  }
+}
