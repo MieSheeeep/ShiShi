@@ -7,8 +7,8 @@ import { RANK_RULE, rankTiers } from '../kitchenQuest'
 import { notify } from '../toast'
 import XhsLogin from './XhsLogin.vue'
 
-const props = defineProps({ username: String, nickname: String, avatar: String, level: Object, meals: Number, initialTab: { type: String, default: 'account' }, showMealPlan: { type: Boolean, default: true } })
-const emit = defineEmits(['close', 'logout', 'avatar-changed', 'nickname-changed', 'replay-onboarding', 'toggle-meal-plan'])
+const props = defineProps({ username: String, nickname: String, avatar: String, level: Object, meals: Number, initialTab: { type: String, default: 'account' }, navPrefs: { type: Object, default: () => ({ pantry: true, 'meal-plan': true, today: true, records: true, dailyFeature: true }) } })
+const emit = defineEmits(['close', 'logout', 'avatar-changed', 'nickname-changed', 'replay-onboarding', 'toggle-nav-pref', 'reset-nav-prefs'])
 
 const base = ref(''), model = ref(''), key = ref(''), hint = ref(''), picked = ref('')
 const aiBusy = ref(false), testing = ref(false), aiError = ref(''), aiOk = ref('')
@@ -20,7 +20,7 @@ const deletePassword = ref(''), deleteBusy = ref(false), deleteError = ref(''), 
 
 const settingsPages = [
   { id: 'account', label: '账户', title: '账户与资料', icon: UserRound, keywords: '头像 昵称 用户名 修改密码 退出登录 删除账户 注销' },
-  { id: 'features', label: '功能', title: '功能与导航', icon: SlidersHorizontal, keywords: '饮食计划 每周饮食计划 侧栏 导航 显示 隐藏 功能 页面 开关' },
+  { id: 'features', label: '功能', title: '功能与栏目', icon: SlidersHorizontal, keywords: '按食材搜菜 冰箱 饮食计划 每周饮食计划 厨房闯关 下厨记录 每日精选 侧栏 导航 显示 隐藏 功能 栏目 页面 开关' },
   { id: 'rank', label: '段位与成长', icon: Trophy, keywords: '段位 星级 进度 积分 餐次 阶梯' },
   { id: 'ai', label: 'AI 助手', title: 'AI 食谱助手', icon: Sparkles, keywords: '服务商 模型 Base URL API Key 保存 测试 配置' },
   { id: 'xhs', label: '小红书导入', icon: NotebookPen, keywords: '小红书 登录态 Cookie 笔记 导入' },
@@ -274,15 +274,31 @@ async function deleteAccount() {
       </template>
 
       <template v-else-if="tab === 'features'">
-        <section class="settings-row settings-row-inline">
+        <section v-for="item in [
+          { key: 'pantry', title: '按食材搜菜', desc: '在侧栏与手机底栏显示冰箱库存与按食材匹配菜谱。' },
+          { key: 'meal-plan', title: '每周饮食计划', desc: '在侧栏与手机底栏显示每周三餐规划与采购汇总。' },
+          { key: 'today', title: '厨房闯关', desc: '在侧栏与手机底栏显示段位排位、新手闯关与今日盲盒。' },
+          { key: 'records', title: '下厨记录', desc: '在侧栏与手机底栏显示月历手账、成品照与累计餐次。' },
+          { key: 'dailyFeature', title: '首页「每日精选」', desc: '在首页搜索栏旁显示每日节气推荐条，关闭后首页更精简。' },
+        ]" :key="item.key" class="settings-row settings-row-inline">
           <div>
-            <h4>每周饮食计划</h4>
-            <p>在侧栏与手机底栏显示「饮食计划」页面入口，关闭后立即隐藏。</p>
+            <h4>{{ item.title }}</h4>
+            <p>{{ item.desc }}</p>
           </div>
           <div class="settings-actions">
-            <button type="button" role="switch" :aria-checked="props.showMealPlan" :class="{ 'settings-primary': props.showMealPlan }" @click="emit('toggle-meal-plan', !props.showMealPlan)">
-              {{ props.showMealPlan ? '已开启' : '已关闭' }}
+            <button type="button" role="switch" :aria-checked="props.navPrefs[item.key] !== false" :class="{ 'settings-primary': props.navPrefs[item.key] !== false }" @click="emit('toggle-nav-pref', item.key, props.navPrefs[item.key] === false)">
+              {{ props.navPrefs[item.key] !== false ? '已开启' : '已关闭' }}
             </button>
+          </div>
+        </section>
+
+        <section v-if="Object.values(props.navPrefs).some(v => v === false)" class="settings-row settings-row-inline">
+          <div>
+            <h4>恢复默认栏目</h4>
+            <p>重新显示所有侧栏与首页推荐栏目。</p>
+          </div>
+          <div class="settings-actions">
+            <button type="button" @click="emit('reset-nav-prefs')">全部恢复开启</button>
           </div>
         </section>
       </template>
