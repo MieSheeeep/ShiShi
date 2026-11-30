@@ -189,7 +189,7 @@ async function deleteAccount() {
       <nav class="settings-nav" aria-label="设置分组">
         <template v-for="item in visiblePages" :key="item.id">
           <span v-if="item.id === 'ai' && !search.trim()" class="settings-nav-divider" aria-hidden="true"></span>
-          <button type="button" :aria-current="tab === item.id ? 'page' : undefined" @click="tab = item.id">
+          <button type="button" aria-controls="settings-content" :aria-current="tab === item.id ? 'page' : undefined" @click="tab = item.id">
             <component :is="item.icon" :size="17" aria-hidden="true" />
             {{ item.label }}
           </button>
@@ -198,8 +198,8 @@ async function deleteAccount() {
       </nav>
     </aside>
 
-    <div ref="content" class="settings-content">
-      <h3 class="settings-page-title">{{ activePage.title }}</h3>
+    <section id="settings-content" ref="content" class="settings-content" aria-labelledby="settings-page-title">
+      <h3 id="settings-page-title" class="settings-page-title">{{ activePage.title }}</h3>
 
       <template v-if="tab === 'account'">
         <section class="settings-row settings-row-inline">
@@ -335,6 +335,6 @@ async function deleteAccount() {
         </div>
         <div class="settings-actions"><button type="button" @click="emit('replay-onboarding')">重播新手引导</button></div>
       </section>
-    </div>
+    </section>
   </dialog>
 </template>

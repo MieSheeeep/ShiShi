@@ -31,21 +31,27 @@ function readHashPage() {
   return VALID_PAGES.includes(raw) ? raw : 'recipes'
 }
 const page=ref(readHashPage()), recipes=ref([]), query=ref(''), activeTags=ref([]), catalog=ref({groups:[],tags:[]}), tagManager=ref(false), selected=ref([]), detail=ref(null), editor=ref(null), importer=ref(false), url=ref(''), keyword=ref(''), aiPrompt=ref(''), importMeta=ref(null), busy=ref(false), notice=ref(''), error=ref(''), shopping=ref([]), have=ref([]), staples=ref([]), pantryStart=ref('inventory'), done=ref({}), barClosed=ref(false)
-const sidebarCollapsed = ref((() => { try { return localStorage.getItem('shishi-sidebar-collapsed') === '1' } catch { return false } })())
+const sidebarCollapsed = ref(false)
+const topbarSidebarToggle = ref(null)
+try { sidebarCollapsed.value = localStorage.getItem('shishi-sidebar-collapsed') === '1' } catch {}
 function toggleSidebar() {
   sidebarCollapsed.value = !sidebarCollapsed.value
   try { localStorage.setItem('shishi-sidebar-collapsed', sidebarCollapsed.value ? '1' : '0') } catch {}
 }
+function collapseSidebarFromBrand() {
+  toggleSidebar()
+  topbarSidebarToggle.value?.focus()
+}
 function syncFromHash() {
   const target = readHashPage()
-  if (page.value !== target) page.value = target
+  const canonicalHash = `#/${target}`
+  if (window.location.hash !== canonicalHash) window.history.replaceState(window.history.state, '', canonicalHash)
+  if (page.value !== target) navigate(target)
 }
 watch(page, value => {
-  if (typeof window !== 'undefined' && VALID_PAGES.includes(value)) {
-    const nextHash = `#/${value}`
-    if (window.location.hash !== nextHash) window.history.pushState(null, '', nextHash)
-  }
-})
+  const nextHash = `#/${value}`
+  if (window.location.hash !== nextHash) window.location.hash = nextHash
+}, { flush: 'sync' })
 const journal=useCookingJournal(), journalStarting=ref(false)
 const deleteTarget=ref(null), deleteBusy=ref(false), deleteError=ref('')
 const cookingBusy=computed(()=>busy.value||journalStarting.value||journal.finalizing||journal.saving)
@@ -128,7 +134,7 @@ async function start(){const account=user.value?.id;if(!account)return;try{await
 function setAvatar(value){avatarUrl.value=value||''}
 function setNickname(value){nickname.value=value||''}
 function inventoryChanged(settings){have.value=settings.ingredients;staples.value=settings.staples;aiDishes.value=[]}
-function leave(){deleteTarget.value=null;journal.reset();journalStarting.value=false;user.value=null;page.value='recipes';pantryStart.value='inventory';recipes.value=[];catalog.value={groups:[],tags:[]};shopping.value=[];selected.value=[];done.value={};managing.value=false;picked.value=[];deleteConfirm.value=false;showMenu.value=false;detail.value=null;editor.value=null;tagManager.value=false;importer.value=false;have.value=[];staples.value=[];error.value='';activeTags.value=[];query.value='';listPage.value=1;barClosed.value=false;accountOpen.value=false;aiDishes.value=[];aiError.value='';avatarUrl.value='';nickname.value='';welcomeOpen.value=false;onboarding.value={welcomeDone:true,seenPages:[],guidesMuted:false}}
+function leave(){deleteTarget.value=null;journal.reset();journalStarting.value=false;user.value=null;pantryStart.value='inventory';recipes.value=[];catalog.value={groups:[],tags:[]};shopping.value=[];selected.value=[];done.value={};managing.value=false;picked.value=[];deleteConfirm.value=false;showMenu.value=false;detail.value=null;editor.value=null;tagManager.value=false;importer.value=false;have.value=[];staples.value=[];error.value='';activeTags.value=[];query.value='';listPage.value=1;barClosed.value=false;accountOpen.value=false;aiDishes.value=[];aiError.value='';avatarUrl.value='';nickname.value='';welcomeOpen.value=false;onboarding.value={welcomeDone:true,seenPages:[],guidesMuted:false}}
 async function authenticated(data){
   leave()
   user.value=data.user
@@ -145,13 +151,12 @@ onMounted(() => {
   document.addEventListener('pointerdown', dismissOutsideAccount)
   document.addEventListener('keydown', handleAccountShortcut)
   window.addEventListener('hashchange', syncFromHash)
-  window.addEventListener('popstate', syncFromHash)
+  syncFromHash()
 })
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', dismissOutsideAccount)
   document.removeEventListener('keydown', handleAccountShortcut)
   window.removeEventListener('hashchange', syncFromHash)
-  window.removeEventListener('popstate', syncFromHash)
 })
 function sourceLabel(recipe){return recipe.source.platform==='xiaohongshu'?'小红书':recipe.source.platform==='douguo'?'豆果美食':(recipe.source.author==='掌勺计划示例'||recipe.source.author==='食拾示例')?'内置示例':(recipe.source.author==='掌勺计划精选'||recipe.source.author==='食拾精选')?'掌勺计划精选':recipe.source.author==='AI 生成草稿'?'AI 生成':'手动录入'}
 function edit(r){editor.value=JSON.parse(JSON.stringify(r||blankRecipe()));importMeta.value=null;detail.value=null;error.value=''}
@@ -227,7 +232,8 @@ function handleAccountShortcut(event) {
   } else if (event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && event.key === ',') {
     event.preventDefault()
     if (!event.repeat) openAccount()
-  } else if (event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && event.key.toLowerCase() === 'b') {
+  } else if (user.value && window.matchMedia('(min-width: 1024px)').matches &&
+    event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && event.key.toLowerCase() === 'b') {
     event.preventDefault()
     if (!event.repeat) toggleSidebar()
   }
@@ -252,8 +258,13 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
   'has-selection-tab': hasSelection && barClosed,
   'has-cooking-pill': showCookingPill,
 }">
-  <aside class="sidebar">
-    <a class="brand" href="#/recipes" @click.prevent="navigate('recipes')"><span class="brand-symbol"><KitchenArtwork /></span><span class="brand-text">掌勺计划<small>CHEF PLAN</small></span></a>
+  <aside id="desktop-sidebar" class="sidebar">
+    <div class="sidebar-brand-row">
+      <a class="brand" href="#/recipes" aria-label="掌勺计划" @click.prevent="navigate('recipes')"><span class="brand-symbol"><KitchenArtwork /></span><span class="brand-text">掌勺计划<small>CHEF PLAN</small></span></a>
+      <button type="button" class="sidebar-toggle-btn" aria-controls="desktop-sidebar" aria-label="收起侧边栏" aria-keyshortcuts="Control+B" title="收起侧边栏 (Ctrl+B)" @click="collapseSidebarFromBrand">
+        <PanelLeftClose :size="18" aria-hidden="true" />
+      </button>
+    </div>
     <div class="mobile-profile"><span class="mobile-nickname">{{ nickname || user.username }}</span><button class="mobile-avatar" @click="openAccount" :aria-label="'设置：' + (nickname || user.username)" title="设置"><img v-if="avatarUrl" :src="avatarUrl" alt="" /><template v-else>{{ (nickname || user.username).slice(0, 1) }}</template></button></div>
     <p class="sidebar-label">我的厨房</p>
     <nav aria-label="厨房导航"><button v-for="[id,label,icon,shortLabel] in nav" :key="id" :class="{active:page===id}" :aria-current="page===id?'page':undefined" :title="sidebarCollapsed ? label : undefined" @click="navigate(id)" :aria-label="label"><component :is="icon" :size="19"/><span class="nav-label">{{label}}</span><span class="mobile-nav-label" aria-hidden="true">{{shortLabel}}</span></button></nav>
@@ -279,7 +290,7 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
   <main>
     <header class="topbar">
       <div class="topbar-left">
-        <button type="button" class="sidebar-toggle-btn" :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" :title="sidebarCollapsed ? '展开侧边栏 (Ctrl+B)' : '收起侧边栏 (Ctrl+B)'" @click="toggleSidebar">
+        <button ref="topbarSidebarToggle" type="button" class="sidebar-toggle-btn" aria-controls="desktop-sidebar" aria-keyshortcuts="Control+B" :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" :title="sidebarCollapsed ? '展开侧边栏 (Ctrl+B)' : '收起侧边栏 (Ctrl+B)'" @click="toggleSidebar">
           <PanelLeftOpen v-if="sidebarCollapsed" :size="18" aria-hidden="true" />
           <PanelLeftClose v-else :size="18" aria-hidden="true" />
         </button>

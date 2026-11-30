@@ -331,12 +331,6 @@
   }
 }
 
-@media (min-width: 1024px) and (max-width: 1199px) {
-  .layout .content:has(.kj-footprints) {
-    padding-inline: 20px;
-  }
-}
-
 @media (min-width: 1440px) {
   .kj.kj-search-page :is(.fridge-filters, .fridge-food-grid, .kj-match-grid) {
     width: 100%;
@@ -588,6 +582,7 @@
   width: 100%;
   min-height: 38px;
   align-items: center;
+  justify-content: flex-start;
   gap: 9px;
   padding: 7px 9px;
   border: 0;
@@ -628,8 +623,8 @@
   position: fixed;
   inset: 0;
   width: min(880px, calc(100vw - 48px));
-  height: min(640px, calc(100vh - 64px));
-  height: min(640px, calc(100dvh - 64px));
+  height: min(620px, calc(100vh - 64px));
+  height: min(620px, calc(100dvh - 64px));
   max-width: none;
   max-height: none;
   margin: auto;
@@ -954,6 +949,7 @@ html:has(.claude-settings-modal[open]) { overflow: hidden; }
 @media (width < 768px) {
   .claude-settings-modal {
     inset: auto 0 0;
+    margin: 0;
     width: 100%;
     height: min(720px, calc(100dvh - max(16px, env(safe-area-inset-top))));
     border-radius: 18px 18px 0 0;
