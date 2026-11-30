@@ -35,49 +35,316 @@
   }
 }
 
+.kj-head-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+}
+
+.kj-back-btn {
+  padding: 7px 12px;
+}
+
+/* Grand Rank Showcase Hero */
+.kj-rank-hero {
+  display: grid;
+  gap: 20px;
+  padding: 22px 18px;
+  background: linear-gradient(135deg, #fffdf9 0%, #fcf4e6 55%, #f7ead4 100%);
+  border: 1px solid #ead8b8;
+  box-shadow: 0 10px 28px rgba(46, 89, 69, 0.06);
+}
+
+.kj-rank-hero-badge {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 18px 16px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #1f3d31 0%, #152b22 100%);
+  color: #fdf6e8;
+  border: 1px solid rgba(235, 204, 155, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 245, 224, 0.14);
+}
+
+.kj-rank-season-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(235, 204, 155, 0.16);
+  color: #f3d29b;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.kj-rank-crest {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #f8e1b4, #d6a563);
+  color: #203c30;
+  box-shadow: 0 0 0 5px rgba(243, 210, 155, 0.18), 0 8px 18px rgba(0, 0, 0, 0.24);
+}
+
+.kj-rank-hero-title {
+  font-family: 'Noto Serif SC', 'Songti SC', serif;
+  font-size: 28px;
+  line-height: 1.15;
+  letter-spacing: 0.12em;
+  color: #fff6e6;
+}
+
+.kj-rank-hero-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: rgba(255, 244, 222, 0.35);
+}
+
+.kj-rank-hero-stars svg.is-on {
+  color: #f2c06b;
+  fill: #f2c06b;
+}
+
+.kj-rank-hero-stars span {
+  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 650;
+  color: #f3d29b;
+}
+
+.kj-rank-hero-sub {
+  font-size: 11.5px;
+  color: rgba(248, 241, 227, 0.72);
+}
+
+.kj-rank-hero-body {
+  display: grid;
+  align-content: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.kj-rank-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kj-rank-score-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.kj-rank-score-line b {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 36px;
+  line-height: 1;
+  color: #1f3d31;
+  font-variant-numeric: tabular-nums;
+}
+
+.kj-rank-score-line span {
+  font-size: 14px;
+  font-weight: 600;
+  color: #5b6d63;
+}
+
+.kj-rank-score-line em {
+  font-style: normal;
+  font-size: 13px;
+  color: #7c6241;
+  margin-left: 4px;
+}
+
+.kj-rank-track.is-large {
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(46, 89, 69, 0.11);
+}
+
+.kj-rank-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.kj-rank-stat {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid rgba(46, 89, 69, 0.1);
+}
+
+.kj-rank-stat span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.kj-rank-stat strong {
+  font-size: 15px;
+  color: #1f3d31;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Continue Quest Spotlight Card */
+.kj-continue-card {
+  display: grid;
+  gap: 18px;
+  padding: 20px 18px;
+  background: #ffffff;
+  border: 1px solid rgba(46, 89, 69, 0.14);
+}
+
+.kj-continue-media {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 14px;
+  overflow: hidden;
+  background: linear-gradient(145deg, #f6eee0, #efe2cb);
+  display: grid;
+  place-items: center;
+}
+
+.kj-continue-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.kj-continue-emoji {
+  font-size: 64px;
+  line-height: 1;
+}
+
+.kj-continue-copy {
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.kj-continue-meta-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.kj-continue-copy h2 {
+  margin: 0;
+  font-size: 24px;
+  color: #1f3d31;
+}
+
+.kj-continue-story {
+  margin: 0;
+  color: #53635a;
+  line-height: 1.7;
+  font-size: 14px;
+}
+
+.kj-continue-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  font-size: 13px;
+  color: #5d6f64;
+}
+
+.kj-continue-facts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.kj-continue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+/* Secondary Hub Cards */
+.kj-hub-extras {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.kj-hub-extras > .kj-card {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.kj-hub-sidecard h2 {
+  margin: 8px 0 6px;
+  font-size: 20px;
+}
+
+.kj-quick-manual-inline {
+  display: flex;
+  gap: 8px;
+}
+
+.kj-quick-manual-inline input {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 639px) {
+  .kj-rank-stats {
+    grid-template-columns: 1fr;
+  }
+  .kj-continue-actions > button {
+    width: 100%;
+  }
+}
+
 @media (min-width: 1024px) {
-  .kj-workspace:has(> .kj-chapters) {
-    display: grid;
-    grid-template-columns: minmax(330px, 360px) minmax(0, 1fr);
-    grid-template-rows: repeat(5, auto) 1fr;
-    column-gap: 16px;
-    align-items: start;
+  .kj-rank-hero {
+    grid-template-columns: 248px minmax(0, 1fr);
+    gap: 28px;
+    padding: 26px 28px;
+    align-items: stretch;
   }
 
-  .kj-workspace:has(> .kj-chapters) > :is(.kj-compact-head, .kj-error, .kj-resume-banner) {
-    grid-column: 1 / -1;
-  }
-
-  .kj-workspace:has(> .kj-chapters) > .kj-compact-head { grid-row: 1; }
-  .kj-workspace:has(> .kj-chapters) > .kj-error { grid-row: 2; }
-  .kj-workspace:has(> .kj-chapters) > .kj-resume-banner { grid-row: 3; }
-
-  .kj-workspace:has(> .kj-chapters) > .kj-rank-card {
-    grid-area: 4 / 1;
-    padding: 16px 20px;
-    margin-bottom: 12px;
-  }
-
-  .kj-workspace .kj-rank-main {
-    display: flex;
+  .kj-continue-card {
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 26px;
+    padding: 24px 26px;
     align-items: center;
-    gap: 14px;
   }
 
-  .kj-workspace:has(> .kj-chapters) .kj-rank-main {
-    display: grid;
-    gap: 8px;
+  .kj-continue-card.is-resuming {
+    grid-template-columns: 1fr;
   }
 
-  .kj-workspace .kj-rank-emblem {
-    justify-self: start;
-    width: fit-content;
-    flex: none;
-    grid-auto-flow: column;
-    justify-content: start;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
+  .kj-continue-media {
+    aspect-ratio: 4 / 3;
+    height: 100%;
+    min-height: 196px;
+  }
+
+  .kj-hub-extras {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
   }
 
   .kj-workspace .kj-celebrate {
@@ -109,39 +376,15 @@
     border-radius: 14px;
   }
 
-  .kj-workspace .kj-rank-tools .kj-soft-btn {
-    padding-inline: 8px;
-  }
-
-  .kj-workspace > .kj-blindbox {
-    grid-area: 5 / 1;
-    padding: 12px 16px;
-    margin-bottom: 12px;
-  }
-
-  .kj-workspace .kj-rank-card .kj-spread,
-  .kj-workspace .kj-blindbox :is(.kj-tag, .kj-soft-btn) {
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-
-  .kj-workspace > .kj-quick-manual {
-    grid-area: 6 / 1;
-  }
-
-  .kj-workspace .kj-quick-manual input {
-    min-width: 0;
-  }
-
   .kj-workspace > .kj-chapters {
-    grid-area: 4 / 2 / span 3;
-    gap: 10px;
+    display: grid;
+    gap: 20px;
     margin-bottom: 0;
   }
 
   .kj-workspace .kj-stage-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    gap: 14px;
   }
 
   .kj-workspace .kj-chapter-head {

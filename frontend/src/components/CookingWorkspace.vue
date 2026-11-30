@@ -15,6 +15,7 @@ const props = defineProps({
 const emit = defineEmits(['browse', 'pantry', 'recorded', 'records', 'start-recipe'])
 
 const manual = ref('')
+const questScreen = ref('hub')
 const finishing = ref(false)
 const abandonConfirm = ref(false)
 const viewMode = ref('card')
@@ -63,6 +64,20 @@ const questStages = computed(() => allStages(questView.value))
 const rank = computed(() => questView.value.rank)
 const rankProgress = computed(() => rank.value?.progress || 0)
 const totals = computed(() => questView.value.totals)
+const nextQuest = computed(() => {
+  const entries = questChapters.value.flatMap(chapter =>
+    chapter.stages.map(stage => ({ chapter, stage }))
+  )
+  const unlocked = entries.filter(item => item.stage.unlocked !== false)
+  return (
+    unlocked.find(item => item.stage.state === 'revenge') ||
+    unlocked.find(item => item.stage.state !== 'cleared') ||
+    unlocked.find(item => (item.stage.stars || 0) < 3) ||
+    unlocked[0] ||
+    entries[0] ||
+    null
+  )
+})
 const secrets = computed(() => questView.value.secrets)
 const easterEggs = computed(() => questView.value.easterEggs)
 const blindOptions = computed(() => blindBoxOptions(props.journal.quest))
@@ -446,46 +461,74 @@ const stageGoals = dish => starGoalsForDish(dish)
 
 <template>
   <section class="kj kj-workspace">
-    <!-- Compact 1-line Header when idle -->
+    <!-- Compact Header when idle -->
     <header v-if="!draft" class="kj-compact-head">
-      <h1>厨房闯关<span class="title-dot">。</span></h1>
+      <div class="kj-head-left">
+        <button v-if="questScreen === 'map' && !done" type="button" class="kj-soft-btn kj-back-btn" @click="questScreen = 'hub'">
+          <ChevronLeft :size="15" /> 返回闯关主页
+        </button>
+        <h1>{{ questScreen === 'map' && !done ? '全部闯关地图' : '厨房闯关' }}<span class="title-dot">。</span></h1>
+      </div>
       <div class="kj-head-badges">
+        <button v-if="questScreen === 'hub' && !done" type="button" class="kj-soft-btn" @click="questScreen = 'map'">
+          <Layers :size="14" /> 全部关卡 ({{ totals.cleared }}/{{ totals.stages }})
+        </button>
         <button v-if="rank" type="button" class="kj-rank-chip" aria-label="打开段位规则" @click="showRules = true">
           <Award :size="14" /> S1 · {{ rank.title }} {{ rank.stars }}★
         </button>
-        <div class="kj-level-chip" aria-label="当前阶段">
-          <Trophy :size="14" />
-          <span>{{ journal.summary.level.title }} {{ journal.summary.level.stars || 1 }} 星</span>
-          <small>{{ totals.cleared }}/{{ totals.stages }}</small>
-        </div>
       </div>
     </header>
 
-    <section v-if="!draft && rank" class="kj-card kj-rank-card" data-tour="quest-rank" aria-label="段位赛进度">
-      <div class="kj-rank-main">
-        <div class="kj-rank-emblem">
-          <Award :size="20" />
-          <strong>{{ rank.title }}</strong>
-          <span>{{ rank.stars }}★</span>
+    <!-- Grand Rank Showcase (Hub & Celebration view only) -->
+    <section v-if="!draft && rank && (questScreen === 'hub' || done)" class="kj-card kj-rank-hero" data-tour="quest-rank" aria-label="段位赛进度">
+      <div class="kj-rank-hero-badge">
+        <span class="kj-rank-season-pill">{{ rank.season }} · S1 排位</span>
+        <div class="kj-rank-crest">
+          <Award :size="34" />
         </div>
-        <div class="kj-rank-copy">
-          <span class="kj-rank-kicker">S1 闯关排位</span>
-          <div class="kj-spread">
-            <b>{{ rank.points }} 分</b>
-            <small class="kj-muted">{{ rankLine(rank) }}</small>
-          </div>
-          <div class="kj-rank-track" role="progressbar" :aria-valuenow="rankProgress" aria-valuemin="0" aria-valuemax="100">
-            <i :style="{ width: rankProgress + '%' }"></i>
-          </div>
-          <small class="kj-muted">{{ rank.season }} · 只升不降 · 闯关星 {{ totals.stars }}/{{ totals.max_stars }} · 再集 {{ rank.courage }}/3 餐 +1 分</small>
-          <small class="kj-rank-note">厨龄 Lv.{{ journal.summary.level.number }} {{ journal.summary.level.title }} 单独记录，不参与段位升降</small>
+        <strong class="kj-rank-hero-title">{{ rank.title }}</strong>
+        <div class="kj-rank-hero-stars" :aria-label="`${rank.stars} 星`">
+          <Star v-for="n in Math.max(3, rank.stars)" :key="n" :size="16" :class="{ 'is-on': n <= rank.stars }" />
+          <span>{{ rank.stars }} 星</span>
         </div>
+        <small class="kj-rank-hero-sub">厨龄 Lv.{{ journal.summary.level.number }} {{ journal.summary.level.title }}</small>
       </div>
-      <div class="kj-rank-tools">
-        <button type="button" class="kj-soft-btn" @click="showCollection = true">
-          <BookOpen :size="14" /> 秘籍 {{ totals.secrets }}/{{ totals.secrets_total }} · 彩蛋 {{ unlockedEggs }}/{{ easterEggs.length }}
-        </button>
-        <button type="button" class="kj-link" @click="showRules = true">段位规则 <ChevronDown :size="14" /></button>
+
+      <div class="kj-rank-hero-body">
+        <div class="kj-rank-hero-top">
+          <div>
+            <span class="kj-rank-kicker">赛季排位积分 · 只升不降</span>
+            <div class="kj-rank-score-line">
+              <b>{{ rank.points }}</b><span>分</span>
+              <em>{{ rankLine(rank) }}</em>
+            </div>
+          </div>
+          <div class="kj-rank-tools">
+            <button type="button" class="kj-soft-btn" @click="showCollection = true">
+              <BookOpen :size="14" /> 秘籍 {{ totals.secrets }}/{{ totals.secrets_total }} · 彩蛋 {{ unlockedEggs }}/{{ easterEggs.length }}
+            </button>
+            <button type="button" class="kj-link" @click="showRules = true">段位规则 <ChevronDown :size="14" /></button>
+          </div>
+        </div>
+
+        <div class="kj-rank-track is-large" role="progressbar" :aria-valuenow="rankProgress" aria-valuemin="0" aria-valuemax="100">
+          <i :style="{ width: rankProgress + '%' }"></i>
+        </div>
+
+        <div class="kj-rank-stats">
+          <div class="kj-rank-stat">
+            <span>已通关</span>
+            <strong>{{ totals.cleared }} / {{ totals.stages }} 关</strong>
+          </div>
+          <div class="kj-rank-stat">
+            <span>闯关星数</span>
+            <strong>{{ totals.stars }} / {{ totals.max_stars }} ★</strong>
+          </div>
+          <div class="kj-rank-stat">
+            <span>勇气积攒</span>
+            <strong>{{ rank.courage }} / 3 餐 (+1 分)</strong>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -548,45 +591,104 @@ const stageGoals = dish => starGoalsForDish(dish)
       </div>
     </article>
 
-    <!-- Idle: Blind Box + Built-in Recipe Chapters -->
+    <!-- Idle: Separated Hub vs Full Chapter Map -->
     <template v-else-if="!draft">
-      <section v-if="journal.drafts.length" class="kj-resume-banner">
-        <strong>灶台还有未收尾的一餐</strong>
-        <div class="kj-resume-list">
-          <button v-for="item in journal.drafts" :key="item.id" class="kj-primary" @click="attempt(() => journal.resume(item.id))">
-            <RotateCcw :size="14" /> 继续：{{ item.dishes.map(d => d.snapshot.name).join('、') }}
-          </button>
-        </div>
-      </section>
-
-      <!-- Today's Blind Box -->
-      <section class="kj-card kj-blindbox" data-tour="quest-blindbox">
-        <div class="kj-spread">
-          <div>
-            <span class="kj-tag">今日盲盒{{ journal.quest?.blind_box?.date ? ' · ' + journal.quest.blind_box.date : '' }}</span>
-            <h2 v-if="!activeBlind">不知道做什么？摇一道来闯关</h2>
-            <h2 v-else>{{ activeBlind.emoji }} {{ activeBlind.name }}</h2>
+      <!-- HUB VIEW: Continue Quest Spotlight + Blind Box + Manual Log -->
+      <template v-if="questScreen === 'hub'">
+        <!-- Continue Quest Card (Active Draft OR Next Stage Details) -->
+        <section v-if="journal.drafts.length" class="kj-card kj-continue-card is-resuming" data-tour="quest-stage">
+          <div class="kj-continue-copy">
+            <span class="kj-tag">灶台进行中 · 未收尾</span>
+            <h2>{{ journal.drafts[0].dishes.map(d => d.snapshot.name).join('、') }}</h2>
+            <p class="kj-muted">灶台上还有正在做的一餐，回到步骤即可继续打卡、拍成品照并盖章封存。</p>
+            <div class="kj-continue-actions">
+              <button type="button" class="kj-primary" data-tour="quest-start" @click="attempt(() => journal.resume(journal.drafts[0].id))">
+                <RotateCcw :size="15" /> 回到灶台继续
+              </button>
+              <button type="button" class="kj-soft-btn" @click="questScreen = 'map'">
+                查看全部关卡地图 ({{ totals.cleared }}/{{ totals.stages }}) <ArrowRight :size="15" />
+              </button>
+            </div>
+            <div v-if="journal.drafts.length > 1" class="kj-resume-list">
+              <button v-for="item in journal.drafts.slice(1)" :key="item.id" type="button" class="kj-soft-btn" @click="attempt(() => journal.resume(item.id))">
+                <RotateCcw :size="13" /> 继续：{{ item.dishes.map(d => d.snapshot.name).join('、') }}
+              </button>
+            </div>
           </div>
-          <button class="kj-soft-btn" @click="rollBlindBox">
-            <Shuffle :size="15" /> {{ activeBlind ? '换一个' : '摇一下' }}
-          </button>
-        </div>
-        <template v-if="activeBlind">
-          <p class="kj-blind-twist"><Sparkles :size="14" /> 附加小任务：{{ activeBlind.twist }}</p>
-          <p class="kj-muted">主厨提示：{{ activeBlind.tip }}</p>
-          <div class="kj-actions">
-            <span v-if="activeBlind.completed" class="kj-tag">今天已完成 · 可再练</span>
-            <button class="kj-primary" :disabled="!activeBlindStage || activeBlindStage.unlocked === false" @click="openBriefing(activeBlindStage)">
-              <Flame :size="15" /> {{ activeBlind.completed ? '再练一次' : '接受挑战，现在开火' }}
-            </button>
-          </div>
-        </template>
-      </section>
+        </section>
 
-      <!-- Chapters -->
-      <div class="kj-chapters">
+        <section v-else-if="nextQuest" class="kj-card kj-continue-card" data-tour="quest-stage">
+          <div class="kj-continue-media">
+            <img v-if="nextQuest.stage.cover" :src="nextQuest.stage.cover" :alt="nextQuest.stage.name" loading="lazy" />
+            <span v-else class="kj-continue-emoji">{{ nextQuest.stage.emoji }}</span>
+          </div>
+          <div class="kj-continue-copy">
+            <div class="kj-continue-meta-top">
+              <span class="kj-tag">继续闯关 · 第 {{ nextQuest.chapter.number }} 章 · {{ nextQuest.chapter.title }}</span>
+              <span v-if="nextQuest.stage.state === 'revenge'" class="kj-revenge-tag">待复仇</span>
+              <span v-else-if="nextQuest.stage.state === 'cleared'" class="kj-seal-mini">冲刺三星</span>
+            </div>
+            <h2>{{ nextQuest.stage.name }}</h2>
+            <p class="kj-continue-story">{{ nextQuest.stage.story || nextQuest.stage.tip }}</p>
+            <div class="kj-continue-facts">
+              <span><Clock :size="14" /> 约 {{ nextQuest.stage.minutes }} 分钟</span>
+              <span><Flame :size="14" /> 难度 {{ '★'.repeat(nextQuest.stage.difficulty || 1) }}</span>
+              <span><Star :size="14" /> 当前 {{ nextQuest.stage.stars || 0 }}/3 星</span>
+            </div>
+            <div class="kj-continue-actions">
+              <button type="button" class="kj-primary" :disabled="journal.finalizing || nextQuest.stage.unlocked === false" data-tour="quest-start" @click="openBriefing(nextQuest.stage)">
+                <Flame :size="15" /> {{ nextQuest.stage.state === 'revenge' ? '再战这一关' : nextQuest.stage.state === 'cleared' ? '继续冲刺三星' : '立即开火，继续闯关' }}
+              </button>
+              <button type="button" class="kj-soft-btn" @click="questScreen = 'map'">
+                查看全部关卡地图 ({{ totals.cleared }}/{{ totals.stages }}) <ArrowRight :size="15" />
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Secondary Row: Blind Box + Quick Manual Log -->
+        <div class="kj-hub-extras">
+          <section class="kj-card kj-blindbox" data-tour="quest-blindbox">
+            <div class="kj-spread">
+              <div>
+                <span class="kj-tag">今日盲盒{{ journal.quest?.blind_box?.date ? ' · ' + journal.quest.blind_box.date : '' }}</span>
+                <h2 v-if="!activeBlind">不知道做什么？摇一道来闯关</h2>
+                <h2 v-else>{{ activeBlind.emoji }} {{ activeBlind.name }}</h2>
+              </div>
+              <button class="kj-soft-btn" @click="rollBlindBox">
+                <Shuffle :size="15" /> {{ activeBlind ? '换一个' : '摇一下' }}
+              </button>
+            </div>
+            <template v-if="activeBlind">
+              <p class="kj-blind-twist"><Sparkles :size="14" /> 附加小任务：{{ activeBlind.twist }}</p>
+              <p class="kj-muted">主厨提示：{{ activeBlind.tip }}</p>
+              <div class="kj-actions">
+                <span v-if="activeBlind.completed" class="kj-tag">今天已完成 · 可再练</span>
+                <button class="kj-primary" :disabled="!activeBlindStage || activeBlindStage.unlocked === false" @click="openBriefing(activeBlindStage)">
+                  <Flame :size="15" /> {{ activeBlind.completed ? '再练一次' : '接受挑战，现在开火' }}
+                </button>
+              </div>
+            </template>
+          </section>
+
+          <section class="kj-card kj-hub-sidecard">
+            <div>
+              <span class="kj-tag">自由掌勺</span>
+              <h2>做了其他家常菜？</h2>
+              <p class="kj-muted">不限内置关卡，输入菜名即可补记一餐并累积厨龄与勇气积分。</p>
+            </div>
+            <form class="kj-quick-manual-inline" @submit.prevent="attempt(() => journal.start({ manual_name: manual.trim() }))">
+              <input id="workspace-manual" v-model="manual" maxlength="80" required placeholder="输入菜名直接补记一餐" aria-label="补记一道做过的菜" />
+              <button class="kj-primary" :disabled="!manual.trim() || journal.finalizing"><Plus :size="15" /> 补记</button>
+            </form>
+          </section>
+        </div>
+      </template>
+
+      <!-- MAP VIEW: Dedicated Full Chapters & Stages Page -->
+      <div v-else class="kj-chapters">
         <section v-for="chapter in questChapters" :key="chapter.id" :class="['kj-chapter', { 'is-locked': chapter.unlocked === false }]">
-          <div class="kj-chapter-head" :data-tour="chapter === questChapters[0] ? 'quest-stage' : undefined">
+          <div class="kj-chapter-head">
             <div>
               <span class="kj-chapter-num">第 {{ chapter.number }} 章</span>
               <h2>{{ chapter.title }}</h2>
@@ -620,7 +722,7 @@ const stageGoals = dish => starGoalsForDish(dish)
               <div class="kj-stage-foot">
                 <button v-if="stage.state === 'cleared' && stage.last_session_id" class="kj-link" @click="viewStageRecord(stage)">回看记录</button>
                 <span v-else class="kj-muted">{{ stage.unlocked === false ? '上一章 3 星后解锁' : stage.state === 'revenge' ? '再战一次翻盘' : '内置菜谱直开' }}</span>
-                <button :class="stage.state === 'cleared' ? 'kj-soft-btn' : 'kj-primary'" :disabled="journal.finalizing || stage.unlocked === false" :data-tour="chapter === questChapters[0] && stage === chapter.stages[0] ? 'quest-start' : undefined" @click="openBriefing(stage)">
+                <button :class="stage.state === 'cleared' ? 'kj-soft-btn' : 'kj-primary'" :disabled="journal.finalizing || stage.unlocked === false" @click="openBriefing(stage)">
                   <Lock v-if="stage.unlocked === false" :size="14" />
                   <Flame v-else :size="14" />
                   {{ stage.unlocked === false ? '未解锁' : stage.state === 'cleared' ? '再练一次' : stage.state === 'revenge' ? '去复仇' : '开始闯关' }}
@@ -630,12 +732,6 @@ const stageGoals = dish => starGoalsForDish(dish)
           </div>
         </section>
       </div>
-
-      <!-- Compact Manual Quick-Log -->
-      <form class="kj-card kj-quick-manual" @submit.prevent="attempt(() => journal.start({ manual_name: manual.trim() }))">
-        <input id="workspace-manual" v-model="manual" maxlength="80" required placeholder="做过其他菜？输入菜名直接补记一餐" aria-label="补记一道做过的菜" />
-        <button :disabled="!manual.trim() || journal.finalizing"><Plus :size="15" /> 补记</button>
-      </form>
     </template>
 
     <!-- Active Cooking Flow: Card Stepper or List View + Process Photos + Finish -->
