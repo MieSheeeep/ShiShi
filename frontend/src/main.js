@@ -9,5 +9,7 @@ import './fridge.css'
 import './shopping-flow.css'
 import './theme.css'
 import './onboarding.css'
-createApp(App).mount('#app')
 import './craft-motion.css'
+import './kitchen-artwork.css'
+
+createApp(App).mount('#app')

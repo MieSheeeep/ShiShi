@@ -5,6 +5,7 @@ import { effectiveDishes, recordPhoto, previousAttempt, buildChapterMap, pickBli
 import { MEAL_SLOTS } from '../mealSlots.js'
 import { buildQuestView, allStages, stageById, stageForDish, starGoalsForDish, noteLength, starPips, rankTiers, rankLine, questAwards, hasAwards, cheerFor, formatElapsed, blindBoxOptions, elapsedSince, movePhotoToCover, parseStepDuration, RANK_RULE, QUEST_STAR_RULES, RANK_TIERS } from '../kitchenQuest.js'
 import CookingRecordDetail from './CookingRecordDetail.vue'
+import KitchenArtwork from './KitchenArtwork.vue'
 import '../kitchen-journal.css'
 
 const props = defineProps({
@@ -38,6 +39,10 @@ const photoBusy = ref('')
 const photoFlash = ref('')
 const stepFlash = ref('')
 const countdown = ref(null)
+const heatReady = ref(false)
+const artworkCue = ref('')
+const artworkCueKey = ref(0)
+const sealedRecordId = ref(null)
 const stepDir = ref(1)
 let timer = null
 let toastTimer = null
@@ -109,6 +114,13 @@ const hasFreshAwards = computed(() => hasAwards(awardResult.value))
 const unlockedEggs = computed(() => easterEggs.value.filter(egg => egg.unlocked).length)
 const stepDuration = computed(() => parseStepDuration(currentStep.value?.text || ''))
 const countdownLabel = computed(() => formatElapsed(countdown.value?.left || 0))
+const heatState = computed(() => {
+  if (finishing.value || heatReady.value) return 'ready'
+  const timer = countdown.value
+  if (!timer) return 'idle'
+  const warmup = Math.min(4, Math.max(1, Math.floor(timer.total * 0.1)))
+  return timer.total - timer.left < warmup ? 'warming' : 'boiling'
+})
 const displayMealSlot = computed(() => draft.value?.meal_slot || props.journal.mealSlot)
 const mealSlotLabel = id => MEAL_SLOTS.find(slot => slot.id === id)?.label || ''
 
@@ -166,6 +178,8 @@ watch(() => [props.journal.accountId, draft.value?.id], async () => {
   activeDishIdx.value = 0
   activeStepIdx.value = 0
   preparedIngredients.value.clear()
+  artworkCue.value = ''
+  stopCountdown()
   finishing.value = false
   blindIndex.value = 0
   briefing.value = null
@@ -180,8 +194,11 @@ watch(() => [props.journal.accountId, draft.value?.id], async () => {
   }))
 }, { immediate: true })
 
-watch(activeDishIdx, () => { activeStepIdx.value = 0 })
-watch([activeDishIdx, activeStepIdx], () => { stopCountdown() })
+watch(activeDishIdx, () => {
+  activeStepIdx.value = 0
+  artworkCue.value = ''
+})
+watch([activeDishIdx, activeStepIdx, finishing], () => { stopCountdown() })
 watch(() => draft.value?.id, id => {
   clearInterval(timer)
   timer = null
@@ -209,8 +226,11 @@ function dishPatch(dish, value) { return patch({ dishes: [{ id: dish.id, ...valu
 function toggleIngredient(dish, ingredientId, checked) {
   if (!preparedIngredients.value.has(dish.id)) preparedIngredients.value.set(dish.id, new Set())
   const prepared = preparedIngredients.value.get(dish.id)
-  if (checked) prepared.add(ingredientId)
-  else prepared.delete(ingredientId)
+  if (checked && !prepared.has(ingredientId)) {
+    prepared.add(ingredientId)
+    artworkCue.value = 'drop'
+    artworkCueKey.value++
+  } else if (!checked) prepared.delete(ingredientId)
 }
 
 function appendQuickNote(dish, phrase) {
@@ -243,17 +263,17 @@ async function nextStep() {
     if (!saved) return
   }
   if (activeStepIdx.value < activeSteps.value.length - 1) {
-    stepDir.value = 1
-    activeStepIdx.value++
+    goToStep(activeStepIdx.value + 1)
   } else {
     finishing.value = true
   }
 }
 function prevStep() {
-  if (activeStepIdx.value > 0) {
-    stepDir.value = -1
-    activeStepIdx.value--
-  }
+  if (activeStepIdx.value > 0) goToStep(activeStepIdx.value - 1)
+}
+function goToStep(index) {
+  stepDir.value = index < activeStepIdx.value ? -1 : 1
+  activeStepIdx.value = index
 }
 
 async function upload(event, dish) {
@@ -313,21 +333,28 @@ function stopCountdown() {
   clearInterval(countdownTimer)
   countdownTimer = null
   countdown.value = null
+  heatReady.value = false
 }
 
 function toggleCountdown() {
   if (!currentStep.value || !stepDuration.value) return
   if (countdown.value?.stepId === currentStep.value.id) return stopCountdown()
   stopCountdown()
+  artworkCue.value = ''
   countdown.value = { stepId: currentStep.value.id, left: stepDuration.value.seconds, total: stepDuration.value.seconds }
   countdownTimer = setInterval(() => {
     if (!countdown.value) return
     countdown.value.left--
     if (countdown.value.left <= 0) {
       stopCountdown()
+      heatReady.value = true
       announce('⏰ 时间到，去看看锅里的火候')
     }
   }, 1000)
+}
+
+function finishArtworkCue(event) {
+  if (event.target.classList.contains('pot-ingredients')) artworkCue.value = ''
 }
 
 async function complete() {
@@ -336,11 +363,13 @@ async function complete() {
   await attempt(async () => {
     const record = await props.journal.complete()
     if (record) {
+      sealedRecordId.value = record.id
       awardResult.value = questAwards(questBefore.value, props.journal.quest)
       finishing.value = false
       emit('recorded', record)
       await nextTick()
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      window.scrollTo({ top: 0, behavior: reducedMotion ? 'instant' : 'smooth' })
     }
   })
 }
@@ -462,9 +491,9 @@ const stageGoals = dish => starGoalsForDish(dish)
 
     <!-- Celebration Poster Card -->
     <article v-if="!draft && done && celebration" class="kj-card kj-celebrate" aria-live="polite">
-      <div class="kj-confetti" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="kj-celebrate-top">
-        <span class="kj-seal kj-seal-land">{{ celebration.badge }}<small>{{ done.cooked_on }}</small></span>
+        <span class="kj-seal">{{ celebration.badge }}<small>{{ done.cooked_on }}</small></span>
+        <KitchenArtwork :key="done.id" class="kj-celebrate-art" scene="seal" state="ready" :cue="sealedRecordId === done.id ? 'seal' : ''" />
         <span class="kj-muted">第 {{ String(done.number).padStart(3, '0') }} 餐</span>
       </div>
       <h2>{{ celebration.headline }}</h2>
@@ -598,14 +627,17 @@ const stageGoals = dish => starGoalsForDish(dish)
     <!-- Active Cooking Flow: Card Stepper or List View + Process Photos + Finish -->
     <fieldset v-else class="kj-finalizing-fields kj-cook-flow" :disabled="journal.finalizing" :aria-busy="journal.finalizing">
       <section class="craft-cook-rhythm" aria-label="做饭节奏">
-        <ol class="craft-cook-phases">
-          <li v-for="(phase, index) in cookingPhases" :key="phase" :aria-current="index === cookingPhase ? 'step' : undefined">
-            {{ phase }}
-          </li>
-        </ol>
-        <div class="craft-cook-progress">
-          <progress :value="cookingProgress.percent" max="100" aria-label="整餐步骤完成进度"></progress>
-          <span>步骤 {{ cookingProgress.percent }}%</span>
+        <KitchenArtwork :key="artworkCueKey" class="kj-heat-art" scene="pot" :state="heatState" :cue="artworkCue" @animationend="finishArtworkCue" />
+        <div class="kj-rhythm-content">
+          <ol class="craft-cook-phases">
+            <li v-for="(phase, index) in cookingPhases" :key="phase" :aria-current="index === cookingPhase ? 'step' : undefined">
+              {{ phase }}
+            </li>
+          </ol>
+          <div class="craft-cook-progress">
+            <progress :value="cookingProgress.percent" max="100" aria-label="整餐步骤完成进度"></progress>
+            <span>步骤 {{ cookingProgress.percent }}%</span>
+          </div>
         </div>
       </section>
       <header class="kj-cook-topbar">
@@ -696,11 +728,11 @@ const stageGoals = dish => starGoalsForDish(dish)
         </div>
 
         <div v-if="activeSteps.length" class="kj-progress-dots" aria-hidden="true">
-          <span v-for="(s, i) in activeSteps" :key="s.id" :class="{ 'is-current': i === activeStepIdx, 'is-past': i < activeStepIdx || activeDish.completed_steps.includes(s.id) }" @click="activeStepIdx = i"></span>
+          <span v-for="(s, i) in activeSteps" :key="s.id" :class="{ 'is-current': i === activeStepIdx, 'is-past': i < activeStepIdx || activeDish.completed_steps.includes(s.id) }" @click="goToStep(i)"></span>
         </div>
 
         <Transition :name="stepDir > 0 ? 'kj-step-next' : 'kj-step-prev'" mode="out-in">
-          <article :key="currentStep?.id || 'free'" class="kj-card kj-step-stage">
+          <article :key="`${activeDish.id}:${currentStep?.id || 'free'}`" class="kj-card kj-step-stage">
             <template v-if="currentStep">
               <p class="kj-step-text">{{ currentStep.text }}</p>
               <div v-if="stepDuration" class="kj-timer-row">
@@ -859,7 +891,7 @@ const stageGoals = dish => starGoalsForDish(dish)
 
         <article class="kj-card kj-finish-foot">
           <header class="craft-cook-seal">
-            <img class="craft-illustration craft-illustration-sm" src="/illustrations/cooking-ritual.jpg" alt="" />
+            <KitchenArtwork class="kj-seal-preview" scene="seal" state="ready" />
             <div>
               <h2>出锅封存</h2>
               <p>趁热留下一句心得或一张成品照，为这一餐盖上掌勺印章</p>
@@ -986,3 +1018,31 @@ const stageGoals = dish => starGoalsForDish(dish)
     <CookingRecordDetail :journal="journal" :record="detail" @close="detail = null" @cook="detail = null" />
   </section>
 </template>
+
+<style scoped>
+.craft-cook-rhythm {
+  display: grid;
+  grid-template-columns: clamp(54px, 16vw, 88px) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.kj-rhythm-content { min-width: 0; }
+.kj-heat-art { display: block; width: 100%; height: auto; pointer-events: none; }
+.kj-celebrate-art { display: block; width: min(100px, 26vw); height: auto; pointer-events: none; }
+.kj-seal-preview { display: block; width: 100%; max-height: 104px; pointer-events: none; }
+
+.kj-step-next-enter-active, .kj-step-prev-enter-active {
+  transition: opacity var(--motion-ui-duration, 200ms) var(--spring-smooth), transform var(--motion-ui-duration, 200ms) var(--spring-smooth);
+}
+
+.kj-step-next-enter-from { transform: translateX(8px); }
+.kj-step-prev-enter-from { transform: translateX(-8px); }
+.kj-step-next-leave-to { transform: translateX(-8px); }
+.kj-step-prev-leave-to { transform: translateX(8px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .kj-step-next-enter-active, .kj-step-prev-enter-active,
+  .kj-step-next-leave-active, .kj-step-prev-leave-active { transition: none; }
+}
+</style>

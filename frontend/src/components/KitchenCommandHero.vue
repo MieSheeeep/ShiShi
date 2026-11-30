@@ -1,6 +1,6 @@
 <script setup>
 import { ChefHat, Flame, Plus, Sparkles } from 'lucide-vue-next'
-import CraftIllustration from './CraftIllustration.vue'
+import KitchenArtwork from './KitchenArtwork.vue'
 
 const props = defineProps({
   nickname: { type: String, required: true },
@@ -9,6 +9,7 @@ const props = defineProps({
   meals: { type: Number, required: true },
   pantryCount: { type: Number, required: true },
   recipeCount: { type: Number, required: true },
+  recipeCue: { type: Number, default: 0 },
   draftDishName: { type: String, default: '' },
 })
 const emit = defineEmits(['import', 'tonight', 'quest', 'resume-cooking', 'starter'])
@@ -21,7 +22,7 @@ function pickTonight() {
 </script>
 
 <template>
-  <section class="kitchen-command-hero" data-tour="command-hero" aria-labelledby="command-title">
+  <section class="kitchen-command-hero art-sample" data-tour="command-hero" aria-labelledby="command-title">
     <div class="kitchen-command-main">
       <h1 id="command-title">今日掌勺台</h1>
       <p class="kitchen-command-greeting">{{ greeting }}，{{ nickname }}，今天想掌什么勺？</p>
@@ -35,7 +36,7 @@ function pickTonight() {
           <Plus :size="17" aria-hidden="true" /> 导入食谱
         </button>
         <button v-if="draftDishName" type="button" class="secondary kitchen-command-resume" @click="emit('resume-cooking')">
-          <Flame :size="16" aria-hidden="true" /> 继续掌勺：{{ draftDishName }}
+          <Flame :size="16" aria-hidden="true" /> <span>继续掌勺：{{ draftDishName }}</span>
         </button>
         <button v-else type="button" class="secondary" data-tour="tonight-btn" @click="pickTonight">
           <Sparkles :size="16" aria-hidden="true" /> 今晚吃什么
@@ -46,7 +47,7 @@ function pickTonight() {
       </div>
     </div>
     <div class="kitchen-command-art" aria-hidden="true">
-      <CraftIllustration src="/illustrations/empty-kitchen.jpg" size="sm" steam />
+      <KitchenArtwork :key="recipeCue" class="home-command-art" :cue="recipeCue ? 'drop' : ''" />
     </div>
   </section>
 </template>

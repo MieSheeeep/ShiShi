@@ -1,0 +1,42 @@
+:root {
+  --art-ease: cubic-bezier(.22, 1, .36, 1);
+  --art-press: cubic-bezier(.34, 1.38, .64, 1);
+  --art-fast: 120ms;
+  --art-enter: 240ms;
+  --art-cue: 660ms;
+  --art-pine: #23483b;
+  --art-copper: #d5a367;
+  --art-seal: #a54836;
+}
+
+.brand-symbol .kitchen-artwork { width: 32px; flex: none; background: #f6e7cc; border-radius: 6px; }
+.onboarding-empty .home-empty-art { width: min(100%, 11rem); margin: 0 auto 8px; }
+.kitchen-command-art .home-command-art { width: min(100%, 9rem); background: #faf1dc; border-radius: 16px; }
+.kitchen-command-main .kitchen-command-resume span { min-width: 0; overflow-wrap: anywhere; }
+
+.art-sample :is(.primary, .secondary) {
+  min-height: 44px;
+  border-radius: 12px 10px 13px 9px / 10px 12px 9px 12px;
+}
+.art-sample :is(.primary, .secondary) svg { flex: none; }
+.toast { pointer-events: none; }
+
+@media (width < 768px) {
+  .kitchen-command-art .home-command-art { width: min(100%, 5.75rem); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .art-sample-page { animation: kitchen-page-enter var(--art-enter) var(--art-ease) both; }
+  .art-sample :is(.primary, .secondary):enabled svg {
+    transition: transform var(--art-enter) var(--art-press);
+  }
+  .art-sample :is(.primary, .secondary):enabled:active svg { transform: scale(.9); transition-duration: var(--art-fast); }
+  @media (hover: hover) {
+    .art-sample :is(.primary, .secondary):enabled:hover:not(:active) svg { transform: translateY(-2px) rotate(-4deg); }
+  }
+}
+
+@keyframes kitchen-page-enter {
+  from { opacity: .72; translate: 0 4px; }
+  to { opacity: 1; translate: 0 0; }
+}
