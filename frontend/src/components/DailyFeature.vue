@@ -57,8 +57,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="current" class="daily-slit" role="region" aria-label="今日节气与推荐">
+  <div v-if="current" class="daily-slit" role="region" aria-label="每日精选与往期入口">
     <button ref="viewButton" type="button" class="daily-slit-main" @click="showEdition(current)">
+      <span class="daily-slit-label">每日精选</span>
       <span class="daily-slit-badge">{{ diary?.term || (isToday ? '今日' : '精选') }}</span>
       <span class="daily-slit-title">{{ current.name }} · {{ current.headline }}</span>
       <span class="daily-slit-go">查看<ChevronRight :size="15" /></span>
@@ -69,7 +70,8 @@ onBeforeUnmount(() => {
   </div>
 
   <Teleport to="body">
-    <div v-if="archive || opened" class="overlay daily-overlay" @click.self="close">
+    <Transition name="daily-dialog">
+      <div v-if="archive || opened" class="overlay daily-overlay" @click.self="close">
       <section class="modal daily-modal" role="dialog" aria-modal="true" :aria-labelledby="opened ? 'edition-title' : 'archive-title'">
         <button ref="closeButton" class="close" aria-label="关闭精选" @click="close"><X /></button>
         <template v-if="opened">
@@ -112,6 +114,7 @@ onBeforeUnmount(() => {
           <p v-if="!history.length" class="muted">这是第一期，往后的味道慢慢积攒。</p>
         </template>
       </section>
-    </div>
+      </div>
+    </Transition>
   </Teleport>
 </template>

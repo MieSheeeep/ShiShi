@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import RecipeEditor from './components/RecipeEditor.vue'
 import RecipeDetail from './components/RecipeDetail.vue'
 import TagManager from './components/TagManager.vue'
@@ -9,17 +9,21 @@ import AccountPanel from './components/AccountPanel.vue'
 import CookingWorkspace from './components/CookingWorkspace.vue'
 import KitchenFootprints from './components/KitchenFootprints.vue'
 import { useCookingJournal } from './useCookingJournal.js'
-import { blankRecipe, api, clearToken, getToken, onUnauthorized } from './recipeEditing'
+import { blankRecipe, api, apiStream, clearToken, getToken, onUnauthorized } from './recipeEditing'
 import FridgeManager from './components/FridgeManager.vue'
 import MenuReview from './components/MenuReview.vue'
 import OnboardingWelcome from './components/OnboardingWelcome.vue'
 import PageGuideBanner from './components/PageGuideBanner.vue'
+import ImportProgress from './components/ImportProgress.vue'
+import MealPlan from './components/MealPlan.vue'
+import RecipeDeleteConfirm from './components/RecipeDeleteConfirm.vue'
 import { PAGE_GUIDES, loadOnboarding, saveOnboarding, markWelcomeDone, shouldShowPageGuide, markPageSeen, muteAllGuides, resetOnboarding } from './onboarding'
 import { menuRecipes, restoreMenu, saveMenu } from './menuSelection'
+import { buildRecipeHistoryBadges } from './homeRecipeBadges'
 import { setAtHome, editAmount } from './shoppingState'
 import { notify, toast } from './toast'
-import { Leaf, Refrigerator, ShoppingBasket, Plus, Search, ArrowUpRight, Clock3, X, Check, Link, Pencil, Trash2, ArrowRight, ChefHat, Flame, Download, Sparkles, House, NotebookPen } from 'lucide-vue-next'
-const page=ref('recipes'), recipes=ref([]), query=ref(''), activeTags=ref([]), catalog=ref({groups:[],tags:[]}), tagManager=ref(false), selected=ref([]), detail=ref(null), editor=ref(null), importer=ref(false), url=ref(''), keyword=ref(''), aiPrompt=ref(''), importMeta=ref(null), busy=ref(false), notice=ref(''), error=ref(''), shopping=ref([]), have=ref([]), staples=ref([]), pantryStart=ref('inventory'), done=ref({}), barClosed=ref(false)
+import { Leaf, Refrigerator, ShoppingBasket, Plus, Search, ArrowUpRight, Clock3, X, Check, Link, Pencil, Trash2, ArrowRight, ChefHat, Flame, Download, Sparkles, House, NotebookPen, CalendarDays } from 'lucide-vue-next'
+const page=ref('recipes'), recipes=ref([]), query=ref(''), activeTags=ref([]), catalog=ref({groups:[],tags:[]}), tagManager=ref(false), selected=ref([]), detail=ref(null), editor=ref(null), editorGeneration=ref(0), queuedEditor=ref(false), importer=ref(false), url=ref(''), keyword=ref(''), aiPrompt=ref(''), fallbackText=ref(''), extractedQueue=ref([]), importMeta=ref(null), importStage=ref(''), captureActive=ref(false), importFallback=ref(false), importProgress=ref(null), busy=ref(false), notice=ref(''), error=ref(''), shopping=ref([]), have=ref([]), staples=ref([]), pantryStart=ref('inventory'), done=ref({}), barClosed=ref(false)
 const journal=useCookingJournal(), journalStarting=ref(false)
 const cookingBusy=computed(()=>busy.value||journalStarting.value||journal.finalizing||journal.saving)
 const accountOpen=ref(false), accountTab=ref('account'), aiDishes=ref([]), aiBusy=ref(false), aiError=ref(''), aiOpen=ref(true)
@@ -27,6 +31,8 @@ const user=ref(null), authReady=ref(false), avatarUrl=ref(''), nickname=ref('')
 const onboarding=ref(loadOnboarding()), welcomeOpen=ref(false), newAccount=ref(false), recipesReady=ref(false)
 const showPageGuide=computed(()=>Boolean(user.value&&!welcomeOpen.value&&shouldShowPageGuide(onboarding.value,page.value)))
 const recipeNames=computed(()=>recipes.value.map(r=>r.name))
+const recipeHistoryBadges=computed(()=>buildRecipeHistoryBadges(recipes.value,journal.summary.repertoire||[]))
+const deleteTarget=ref(null), deleteBusy=ref(false), deleteError=ref(''), highlightRecipeId=ref(null), highlightTimer=ref(null), highlightAfterSave=ref(false)
 function syncOnboarding(next){
   if(!user.value)return
   onboarding.value=next
@@ -43,7 +49,7 @@ function dismissPageGuide(){syncOnboarding(markPageSeen(onboarding.value,page.va
 function mutePageGuides(){syncOnboarding(muteAllGuides(onboarding.value))}
 function replayOnboarding(){if(!user.value)return;onboarding.value=resetOnboarding(user.value.id);accountOpen.value=false;welcomeOpen.value=true}
 const nav=[['recipes','首页',House,'首页'],['pantry','按食材搜菜',Refrigerator,'搜菜'],['today','厨房闯关',Flame,'闯关'],['records','下厨记录',NotebookPen,'记录']]
-const pageLabel=computed(()=>({menu:'本次菜单',shopping:'采购清单'})[page.value]||nav.find(n=>n[0]===page.value)?.[1])
+const pageLabel=computed(()=>({'meal-plan':'每周饮食计划',menu:'本次菜单',shopping:'采购清单'})[page.value]||nav.find(n=>n[0]===page.value)?.[1])
 watch(page,(value)=>{window.scrollTo({top:0});if(value==='records')journal.loadRecords({page:1,state:'completed',month:'',dish_key:''}).catch(()=>{})})
 function navigate(value){page.value=value;error.value='';if(value==='pantry')pantryStart.value='inventory'}
 function openCooking(){if(user.value&&journal.accountId===user.value.id&&journal.draft)page.value='today'}
@@ -75,7 +81,7 @@ async function start(){const account=user.value?.id;if(!account)return;try{await
 function setAvatar(value){avatarUrl.value=value||''}
 function setNickname(value){nickname.value=value||''}
 function inventoryChanged(settings){have.value=settings.ingredients;staples.value=settings.staples;aiDishes.value=[]}
-function leave(){journal.reset();journalStarting.value=false;user.value=null;page.value='recipes';pantryStart.value='inventory';recipes.value=[];catalog.value={groups:[],tags:[]};shopping.value=[];selected.value=[];done.value={};managing.value=false;picked.value=[];deleteConfirm.value=false;showMenu.value=false;detail.value=null;editor.value=null;tagManager.value=false;importer.value=false;have.value=[];staples.value=[];error.value='';activeTags.value=[];query.value='';listPage.value=1;barClosed.value=false;accountOpen.value=false;aiDishes.value=[];aiError.value='';avatarUrl.value='';nickname.value='';welcomeOpen.value=false;onboarding.value={welcomeDone:true,seenPages:[],guidesMuted:false}}
+function leave(){journal.reset();journalStarting.value=false;user.value=null;page.value='recipes';pantryStart.value='inventory';recipes.value=[];catalog.value={groups:[],tags:[]};shopping.value=[];selected.value=[];done.value={};managing.value=false;picked.value=[];deleteConfirm.value=false;deleteTarget.value=null;deleteBusy.value=false;deleteError.value='';highlightRecipeId.value=null;clearTimeout(highlightTimer.value);highlightAfterSave.value=false;showMenu.value=false;detail.value=null;editor.value=null;queuedEditor.value=false;extractedQueue.value=[];tagManager.value=false;importer.value=false;captureActive.value=false;importStage.value='';have.value=[];staples.value=[];error.value='';activeTags.value=[];query.value='';listPage.value=1;barClosed.value=false;accountOpen.value=false;aiDishes.value=[];aiError.value='';avatarUrl.value='';nickname.value='';welcomeOpen.value=false;onboarding.value={welcomeDone:true,seenPages:[],guidesMuted:false}}
 async function authenticated(data){
   leave()
   user.value=data.user
@@ -89,13 +95,72 @@ async function signOut(){try{await api('/auth/logout','POST')}catch{}clearToken(
 onUnauthorized(leave)
 onMounted(boot)
 function sourceLabel(recipe){return recipe.source.platform==='xiaohongshu'?'小红书':recipe.source.platform==='douguo'?'豆果美食':(recipe.source.author==='掌勺计划示例'||recipe.source.author==='食拾示例')?'内置示例':(recipe.source.author==='掌勺计划精选'||recipe.source.author==='食拾精选')?'掌勺计划精选':recipe.source.author==='AI 生成草稿'?'AI 生成':'手动录入'}
-function edit(r){editor.value=JSON.parse(JSON.stringify(r||blankRecipe()));importMeta.value=null;detail.value=null;error.value=''}
-async function importLink(){busy.value=true;error.value='';try{editor.value=await api('/imports','POST',{url:url.value});importMeta.value=null;importer.value=false;flash('已提取，请核对材料和步骤后保存')}catch(e){error.value=e.message}finally{busy.value=false}}
-async function searchImport(){busy.value=true;error.value='';try{const r=await api('/imports/search','POST',{keyword:keyword.value});editor.value=r.draft;importMeta.value=r.meta;importer.value=false;flash('已提取，请核对材料和步骤后保存')}catch(e){error.value=e.message}finally{busy.value=false}}
-async function nextImport(){busy.value=true;error.value='';try{const r=await api('/imports/search','POST',{keyword:importMeta.value.keyword,index:importMeta.value.index+1});editor.value=r.draft;importMeta.value=r.meta}catch(e){error.value=e.message}finally{busy.value=false}}
-async function aiGenerate(){busy.value=true;error.value='';try{editor.value=await api('/imports/generate','POST',{prompt:aiPrompt.value});importMeta.value=null;importer.value=false;flash('AI 已生成草稿，请核对后保存')}catch(e){error.value=e.message}finally{busy.value=false}}
-async function save(value){busy.value=true;error.value='';try{const r=value||editor.value;await api('/recipes'+(r.id?'/'+r.id:''),r.id?'PUT':'POST',r);editor.value=null;importMeta.value=null;await load();flash('已保存到我的食谱')}catch(e){error.value=e.message}finally{busy.value=false}}
-async function remove(r){if(!confirm('确定删除「'+r.name+'」吗？'))return;try{await api('/recipes/'+r.id,'DELETE');detail.value=null;selected.value=selected.value.filter(id=>id!==r.id);await load();flash('食谱已删除')}catch(e){error.value=e.message}}
+function setEditor(value,queued=false){editor.value=value;editorGeneration.value++;queuedEditor.value=queued}
+function edit(r,fromDaily=false){highlightAfterSave.value=fromDaily;setEditor(JSON.parse(JSON.stringify(r||blankRecipe())));importMeta.value=null;detail.value=null;error.value=''}
+function collectDailyRecipe(recipe){edit(recipe,true)}
+async function focusSavedRecipe(recipeId){
+  highlightRecipeId.value=recipeId
+  clearTimeout(highlightTimer.value)
+  await nextTick()
+  const card=document.querySelector(`[data-recipe-id="${recipeId}"]`)
+  card?.scrollIntoView({behavior:'smooth',block:'center'})
+  highlightTimer.value=setTimeout(()=>{if(highlightRecipeId.value===recipeId)highlightRecipeId.value=null},4500)
+}
+function resetImportFeedback(){error.value='';importStage.value='';importFallback.value=false}
+function openImporter(){resetImportFeedback();captureActive.value=false;importer.value=true}
+function openExtractedDraft(index=0){setEditor(extractedQueue.value.splice(index,1)[0],true);importer.value=false;error.value=''}
+function cancelEditor(){highlightAfterSave.value=false;if(queuedEditor.value&&editor.value)extractedQueue.value.unshift(editor.value);editor.value=null;queuedEditor.value=false;importMeta.value=null;if(extractedQueue.value.length){importer.value=true;importFallback.value=false}}
+function focusAiPrompt(){document.querySelector('.import-ai textarea')?.focus()}
+async function importLink(){
+  busy.value=true;resetImportFeedback();captureActive.value=true;importStage.value='reading'
+  try{
+    await nextTick()
+    const draft=await apiStream('/imports/progress',{url:url.value},(event,payload)=>{
+      if(event==='progress')importStage.value=payload.stage||importStage.value
+    })
+    await importProgress.value?.finish()
+    setEditor(draft)
+    importMeta.value=null;importer.value=false;fallbackText.value='';flash('已提取，请核对材料和步骤后保存')
+  }catch(e){
+    error.value=e.message
+    await importProgress.value?.fail()
+    importFallback.value=true
+  }
+  finally{busy.value=false;importStage.value='';captureActive.value=false}
+}
+async function searchImport(){busy.value=true;resetImportFeedback();try{const r=await api('/imports/search','POST',{keyword:keyword.value});setEditor(r.draft);importMeta.value=r.meta;importer.value=false;flash('已提取，请核对材料和步骤后保存')}catch(e){error.value=e.message;importFallback.value=true}finally{busy.value=false}}
+async function nextImport(){busy.value=true;error.value='';try{const r=await api('/imports/search','POST',{keyword:importMeta.value.keyword,index:importMeta.value.index+1});setEditor(r.draft);importMeta.value=r.meta}catch(e){error.value=e.message}finally{busy.value=false}}
+async function aiGenerate(){busy.value=true;error.value='';try{setEditor(await api('/imports/generate','POST',{prompt:aiPrompt.value}));importMeta.value=null;importer.value=false;flash('AI 已生成草稿，请核对后保存')}catch(e){error.value=e.message}finally{busy.value=false}}
+async function extractPastedText(){
+  if(!fallbackText.value.trim())return
+  busy.value=true;error.value='';importStage.value='extracting'
+  try{
+    const data=await api('/imports/extract','POST',{text:fallbackText.value,source_url:url.value})
+    extractedQueue.value=data.recipes||[]
+    if(!extractedQueue.value.length)throw new Error('正文中没有识别出食谱，请检查正文后重试')
+    fallbackText.value='';importMeta.value=null;importFallback.value=false;openExtractedDraft()
+    flash(data.multi?`识别到 ${data.recipes.length} 道菜，将逐道核对保存`:'已从正文提取，请核对材料和步骤后保存')
+  }catch(e){error.value=e.message;importFallback.value=true}
+  finally{busy.value=false;importStage.value=''}
+}
+function openAiSettingsFromImport(){importer.value=false;openAiSettings()}
+async function completeImport(value){
+  busy.value=true;error.value=''
+  try{
+    const result=await api('/imports/complete','POST',{name:value.name,ingredients:value.ingredients,steps:value.steps,minutes:value.minutes,servings:value.servings,notes:value.notes,original_text:value.source?.original_text||''})
+    const next=JSON.parse(JSON.stringify(value));
+    if(!next.name?.trim())next.name=result.name
+    if(!next.ingredients?.some(item=>item.name?.trim()))next.ingredients=result.ingredients
+    if(!next.steps?.some(step=>typeof step==='string'?step.trim():step.text?.trim()))next.steps=result.steps.map(text=>({id:crypto.randomUUID(),text,images:[]}))
+    next.minutes=next.minutes||result.minutes;next.servings=next.servings||result.servings;next.notes=next.notes||result.notes
+    next.import_warnings=[...(next.import_warnings||[]),`AI 已补全：${result.generated_fields.join('、')}，请核对后保存。`]
+    setEditor(next,queuedEditor.value);flash('AI 已补全缺失内容，请核对后保存')
+  }catch(e){error.value=e.message}
+  finally{busy.value=false}
+}
+async function save(value){busy.value=true;error.value='';try{const r=value||editor.value;const saved=await api('/recipes'+(r.id?'/'+r.id:''),r.id?'PUT':'POST',r);editor.value=null;editorGeneration.value++;queuedEditor.value=false;importMeta.value=null;await load();if(extractedQueue.value.length){highlightAfterSave.value=false;setEditor(extractedQueue.value.shift(),true);flash(`已保存，继续核对「${editor.value.name||'下一道菜'}」`)}else if(highlightAfterSave.value){highlightAfterSave.value=false;query.value='';activeTags.value=[];listPage.value=1;page.value='recipes';await focusSavedRecipe(saved.id);flash('精选食谱已收藏')}else flash('已保存到我的食谱')}catch(e){error.value=e.message}finally{busy.value=false}}
+function remove(r){deleteTarget.value=r;deleteError.value=''}
+async function confirmRemove(){const recipe=deleteTarget.value;if(!recipe||deleteBusy.value)return;deleteBusy.value=true;deleteError.value='';try{await api('/recipes/'+recipe.id,'DELETE');deleteTarget.value=null;detail.value=null;selected.value=selected.value.filter(id=>id!==recipe.id);await load();await nextTick();document.querySelector('.library-tools input')?.focus();flash('食谱已删除')}catch(e){deleteError.value=e.message}finally{deleteBusy.value=false}}
 function toggle(id){
   if(selected.value.includes(id)){selected.value=selected.value.filter(x=>x!==id);return}
   selected.value=[...selected.value,id];barClosed.value=false
@@ -143,23 +208,25 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
       <PageGuideBanner v-if="showPageGuide" :key="page" :guide="PAGE_GUIDES[page]" @dismiss="dismissPageGuide" @mute="mutePageGuides"/>
       <div v-if="error&&!editor&&!importer" class="alert" role="alert">{{error}}<button @click="error=''">×</button></div>
       <template v-if="page==='recipes'">
-        <section class="page-heading"><h1>食谱库<span class="title-dot">。</span></h1><button class="primary" @click="importer=true;error=''"><Plus :size="16"/> 导入食谱</button></section>
+        <section class="page-heading"><h1>食谱库<span class="title-dot">。</span></h1><button class="primary" @click="openImporter"><Plus :size="16"/> 导入食谱</button></section>
         <section v-if="recipesReady&&!recipes.length" class="onboarding-empty">
           <h2>你的食谱库还是空的</h2>
           <div class="onboarding-actions">
             <button type="button" class="primary" @click="welcomeOpen=true">挑几道新手推荐菜</button>
-            <button type="button" class="secondary" @click="importer=true;error=''">导入食谱</button>
+            <button type="button" class="secondary" @click="openImporter">导入食谱</button>
             <button type="button" class="secondary" @click="edit()">手写食谱</button>
           </div>
         </section>
-        <DailyFeature @collect="edit"/>
+        <DailyFeature @collect="collectDailyRecipe"/>
+        <section class="meal-plan-entry"><div><CalendarDays :size="18"/><span><strong>每周饮食计划</strong><small>安排本周三餐，汇总采购清单</small></span></div><button class="secondary" type="button" @click="page='meal-plan'">打开计划 <ArrowRight :size="15"/></button></section>
         <section class="library-tools"><label class="search"><Search :size="16"/><input v-model="query" placeholder="搜索菜名、食材或标签" aria-label="搜索食谱"/></label></section>
         <div class="filter-toolbar"><div class="filter-groups"><div v-for="group in filterGroups" :key="group.id" class="tag-choice-group"><strong>{{group.name}}</strong><div class="tag-options"><button v-for="tag in group.tags" :key="tag.id" :class="{chosen:activeTags.includes(tag.id)}" :aria-pressed="activeTags.includes(tag.id)" @click="toggleTag(tag.id)">{{tag.name}}</button></div></div><button v-if="activeTags.length" class="text-button" @click="activeTags=[]">清除</button></div><div class="library-actions"><button class="text-button" @click="tagManager=true">标签</button><button class="text-button" @click="edit()"><Plus :size="14"/>手写</button><button v-if="!managing" class="text-button" @click="startManage">管理</button></div></div>
-        <div class="recipe-grid"><article v-for="(r,index) in pagedRecipes" :key="r.id" class="recipe-card" :class="{picked:picked.includes(r.id)}" @click="managing?pickRecipe(r.id):detail=r"><div class="card-art" :class="['tone-'+(index%6),{'has-cover':r.cover}]"><img v-if="r.cover" class="card-cover" :src="r.cover" :alt="r.name+'成品图'" loading="lazy"/><span v-else class="food-emoji">{{r.emoji||'🍲'}}</span><span class="card-source">{{sourceLabel(r)}}</span><button class="select-recipe" :class="{checked:managing?picked.includes(r.id):selected.includes(r.id)}" @click.stop="managing?pickRecipe(r.id):toggle(r.id)" :aria-label="(managing?'选择删除':'选择')+r.name"><Check v-if="managing?picked.includes(r.id):selected.includes(r.id)" :size="16"/><Plus v-else :size="16"/></button></div><div class="card-body"><div class="card-title"><h3>{{r.name}}</h3><ArrowUpRight :size="16"/></div><p>{{r.ingredients.slice(0,3).map(i=>i.name).join(' · ')}}</p><div class="card-bottom"><span class="small-tag">{{r.tags.slice(0,2).map(t=>t.name).join(' · ')||'未分类'}}</span><span><Clock3 :size="12"/>{{r.minutes? r.minutes+' 分钟':'未注明'}}</span></div></div></article><button class="add-card" @click="importer=true;error='' "><span><Plus :size="22"/></span><strong>导入新食谱</strong><p>豆果、小红书或 AI 生成</p></button></div>
+        <div class="recipe-grid"><article v-for="(r,index) in pagedRecipes" :key="r.id" :data-recipe-id="r.id" class="recipe-card" :class="{picked:picked.includes(r.id),highlighted:highlightRecipeId===r.id}" @click="managing?pickRecipe(r.id):detail=r"><div class="card-art" :class="['tone-'+(index%6),{'has-cover':r.cover}]"><img v-if="r.cover" class="card-cover" :src="r.cover" :alt="r.name+'成品图'" loading="lazy"/><span v-else class="food-emoji">{{r.emoji||'🍲'}}</span><span class="card-source">{{sourceLabel(r)}}</span><button class="select-recipe" :class="{checked:managing?picked.includes(r.id):selected.includes(r.id)}" :aria-pressed="managing?picked.includes(r.id):selected.includes(r.id)" @click.stop="managing?pickRecipe(r.id):toggle(r.id)" :aria-label="(managing?'选择删除':'选择')+r.name"><Transition name="recipe-pick-icon" mode="out-in"><Check v-if="managing?picked.includes(r.id):selected.includes(r.id)" :key="'checked'" :size="16"/><Plus v-else :key="'add'" :size="16"/></Transition></button></div><div class="card-body"><div class="card-title"><h3>{{r.name}}</h3><ArrowUpRight :size="16"/></div><div class="recipe-history-line"><span v-if="recipeHistoryBadges.get(r.id)" class="recipe-history-badge" :class="'is-'+recipeHistoryBadges.get(r.id).kind"><Flame v-if="recipeHistoryBadges.get(r.id).kind==='signature'" :size="12"/>{{recipeHistoryBadges.get(r.id).label}}</span></div><p>{{r.ingredients.slice(0,3).map(i=>i.name).join(' · ')}}</p><div class="card-bottom"><span class="small-tag">{{r.tags.slice(0,2).map(t=>t.name).join(' · ')||'未分类'}}</span><span><Clock3 :size="12"/>{{r.minutes? r.minutes+' 分钟':'未注明'}}</span></div></div></article><button class="add-card" @click="openImporter"><span><Plus :size="22"/></span><strong>导入新食谱</strong><p>豆果、小红书或 AI 生成</p></button></div>
         <div class="recipe-pager" v-if="pageCount>1"><button class="text-button" :disabled="listPage<=1" @click="gotoPage(listPage-1)">上一页</button><span class="pager-info">{{listPage}} / {{pageCount}}</span><button class="text-button" :disabled="listPage>=pageCount" @click="gotoPage(listPage+1)">下一页</button></div>
         <p v-if="recipes.length&&!filtered.length" class="empty">还没有匹配的食谱，换个词或导入一道新菜吧。</p>
       </template>
-      <FridgeManager v-if="page==='pantry'" :recipes="recipes" :selected="selected" :initial-view="pantryStart" @change="inventoryChanged" @detail="detail=$event" @select="toggle" @cook="beginCooking([$event])" @generated="editor=$event;importMeta=null" @open-ai-settings="openAiSettings"/>
+      <FridgeManager v-if="page==='pantry'" :recipes="recipes" :selected="selected" :initial-view="pantryStart" @change="inventoryChanged" @detail="detail=$event" @select="toggle" @cook="beginCooking([$event])" @generated="setEditor($event);importMeta=null" @open-ai-settings="openAiSettings"/>
+      <MealPlan v-if="page==='meal-plan'" @goto-recipes="page='recipes'" @goto-shopping="page='shopping'"/>
       <CookingWorkspace v-if="page==='today'" :journal="journal" :recipes="recipes" :pantry-count="have.length+staples.length" @browse="page='recipes'" @pantry="goPantry" @records="page='records'" @start-recipe="beginCooking([$event])"/>
       <KitchenFootprints v-if="page==='records'" :journal="journal" :recipes="recipes" @browse="page='recipes'" @cook="openCooking"/>
       <div v-if="page==='menu'||page==='shopping'" class="shopping-flow-nav" aria-label="菜单与采购"><button :class="{chosen:page==='menu'}" @click="openMenu">本次菜单（{{selected.length}}）</button><button :class="{chosen:page==='shopping'}" @click="page='shopping'">采购清单</button></div>
@@ -173,8 +240,23 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
   <Transition name="bar-collapse"><div v-if="selected.length&&!barClosed&&!managing" class="selection-bar"><span><strong>{{selected.length}}</strong> 道菜已选好</span><button class="text-button" @click="showMenu=!showMenu">{{showMenu?'隐藏':'查看'}}</button><button class="text-button" @click="closeBar">收起</button><button class="primary" :disabled="busy" @click="openMenu">确认菜单 <ArrowRight :size="16"/></button><button class="primary" :disabled="cookingBusy" @click="beginCooking(selected)">去做饭 <ChefHat :size="16"/></button></div></Transition>
   <div v-if="notice" class="toast" role="status"><Check :size="17"/>{{notice}}</div>
   <div v-if="toast.message" class="toast app-toast" role="status"><Check :size="17"/>{{toast.message}}</div>
-  <div v-if="importer" class="overlay" @click.self="!busy&&(importer=false)"><section class="modal import-modal"><button class="close" @click="importer=false" :disabled="busy" aria-label="关闭"><X/></button><span class="modal-icon"><Link :size="27"/></span><div class="eyebrow">SAVE YOUR NEXT FAVORITE</div><h2>留住一道好味道</h2><form @submit.prevent="importLink"><label>链接或分享文案<textarea v-model="url" required rows="2" placeholder="粘贴豆果菜谱链接、小红书完整分享链接或 xhslink.com 短链"/></label><button class="primary wide" :disabled="busy||!url.trim()">{{busy?'正在读取页面并提取…':'提取食谱'}} <ArrowRight :size="17"/></button></form><form class="import-search" @submit.prevent="searchImport"><label>按菜名在豆果搜索<textarea v-model="keyword" required maxlength="30" rows="2" placeholder="例如：番茄炒蛋"/></label><button class="primary wide" :disabled="busy||!keyword.trim()">{{busy?'正在搜索并提取…':'搜索豆果'}} <Search :size="17"/></button></form><form class="import-ai" @submit.prevent="aiGenerate"><label>让 AI 写一道菜<small>描述口味、人数或手边食材，AI 生成草稿后仍需你核对</small><textarea v-model="aiPrompt" required maxlength="120" rows="2" placeholder="例如：30 分钟能做完的两人份下饭菜"/></label><button class="primary wide" :disabled="busy||!aiPrompt.trim()">{{busy?'AI 正在写…':'AI 生成食谱'}} <Sparkles :size="17"/></button></form><div v-if="error" class="alert">{{error}}</div><button class="text-button" @click="importer=false;edit()">也可以手动录入一道菜 <Pencil :size="14"/></button></section></div>
-  <RecipeEditor v-if="editor" :key="importMeta?importMeta.index:'editor'" :recipe="editor" :catalog="catalog" :busy="busy" :error="error" :search-meta="importMeta" @cancel="editor=null;importMeta=null" @save="save" @next="nextImport" @catalog-change="load" @manage-tags="tagManager=true"/>
+  <RecipeDeleteConfirm v-if="deleteTarget" :recipe="deleteTarget" :busy="deleteBusy" :error="deleteError" @cancel="deleteTarget=null;deleteError=''" @confirm="confirmRemove"/>
+  <div v-if="importer" class="overlay" @click.self="!busy&&(importer=false)"><section class="modal import-modal"><button class="close" @click="importer=false" :disabled="busy" aria-label="关闭"><X/></button><span class="modal-icon"><Link :size="27"/></span><div class="eyebrow">SAVE YOUR NEXT FAVORITE</div><h2>留住一道好味道</h2>
+    <Transition name="import-state">
+      <ImportProgress v-show="captureActive" ref="importProgress" :stage="importStage" />
+    </Transition>
+    <Transition name="import-state" mode="out-in">
+      <div v-if="!captureActive" key="import-entry" class="import-entry">
+        <section v-if="extractedQueue.length" class="extract-queue"><strong>还有 {{extractedQueue.length}} 道正文提取草稿</strong><button v-for="(draft,index) in extractedQueue" :key="index" type="button" class="text-button" @click="openExtractedDraft(index)">{{draft.name||`第 ${index+2} 道菜`}} · 继续核对</button></section>
+        <section v-if="importFallback" class="import-fallback"><strong>采集没有成功</strong><p class="import-error" role="alert">{{error}}</p><p>可以粘贴网页或笔记正文，让 AI 按原文整理；也可以按菜名生成一份待核对草稿。</p><label>粘贴食谱正文<textarea v-model="fallbackText" rows="5" maxlength="50000" placeholder="复制网页或小红书笔记里的菜名、食材和做法正文"/></label><button class="secondary wide" :disabled="busy||!fallbackText.trim()" @click="extractPastedText">{{busy?'正在整理正文…':'用 AI 整理粘贴的正文'}} <Sparkles :size="16"/></button><button class="text-button wide fallback-ai-link" type="button" @click="focusAiPrompt">按菜名改用 AI 生成一份待核对草稿</button><button v-if="error.includes('还没有配置 AI 接口')" class="text-button wide" type="button" @click="openAiSettingsFromImport">打开 AI 设置</button></section>
+        <form @submit.prevent="importLink"><label>链接或分享文案<textarea v-model="url" required rows="2" placeholder="粘贴豆果菜谱链接、小红书完整分享链接或 xhslink.com 短链"/></label><button class="primary wide" :disabled="busy||!url.trim()">提取食谱 <ArrowRight :size="17"/></button></form>
+        <form class="import-search" @submit.prevent="searchImport"><label>按菜名在豆果搜索<textarea v-model="keyword" required maxlength="30" rows="2" placeholder="例如：番茄炒蛋"/></label><button class="primary wide" :disabled="busy||!keyword.trim()">搜索豆果 <Search :size="17"/></button></form>
+        <form class="import-ai" @submit.prevent="aiGenerate"><label>让 AI 写一道菜<small>描述口味、人数或手边食材，AI 生成草稿后仍需你核对</small><textarea v-model="aiPrompt" required maxlength="120" rows="2" placeholder="例如：30 分钟能做完的两人份下饭菜"/></label><button class="primary wide" :disabled="busy||!aiPrompt.trim()">AI 生成食谱 <Sparkles :size="17"/></button></form>
+        <div v-if="error&&!importFallback" class="alert" role="alert">{{error}}</div><button class="text-button" @click="importer=false;edit()">也可以手动录入一道菜 <Pencil :size="14"/></button>
+      </div>
+    </Transition>
+  </section></div>
+  <RecipeEditor v-if="editor" :key="`${importMeta?.index??'editor'}:${editorGeneration}`" :recipe="editor" :catalog="catalog" :busy="busy" :error="error" :search-meta="importMeta" @cancel="cancelEditor" @save="save" @complete="completeImport" @next="nextImport" @catalog-change="load" @manage-tags="tagManager=true"/>
   <RecipeDetail v-if="detail" :key="detail.id" :recipe="detail" :done="done" :selected="selected.includes(detail.id)" @close="detail=null" @edit="edit" @remove="remove" @toggle="toggle" @cook="beginCooking([$event])"/>
   <TagManager v-if="tagManager" :catalog="catalog" @close="tagManager=false" @changed="load"/>
   <AccountPanel v-if="accountOpen" :username="user.username" :nickname="nickname" :avatar="avatarUrl" :level="journal.summary.level" :meals="journal.summary.meals" :initial-tab="accountTab" @close="accountOpen=false" @logout="signOut" @avatar-changed="setAvatar" @nickname-changed="setNickname" @replay-onboarding="replayOnboarding"/>
@@ -264,6 +346,37 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
 .top-account i{display:inline-block;width:6px;height:6px;background:#73976b;border-radius:50%}
 .mobile-profile{display:none}
 .app-toast{z-index:80}
+.import-state-enter-active,.import-state-leave-active{transition:opacity .2s ease,transform .2s ease}
+.import-state-enter-from{opacity:0;transform:translateY(7px)}
+.import-state-leave-to{opacity:0;transform:translateY(-5px)}
+.import-entry{min-height:0}
+.import-fallback{margin:15px 0;padding:16px;border:1px solid #e4c9a9;border-radius:9px;background:#fbf4e9}
+.import-fallback>strong{font-size:13px;color:#65462e}
+.import-fallback>p{font-size:11px;line-height:1.7;color:#665c4f}
+.import-fallback .import-error{padding:9px 10px;border-radius:6px;background:#fff;color:#8c3f34;overflow-wrap:anywhere}
+.import-fallback label{margin-top:12px}
+.extract-queue{display:grid;gap:7px;margin:14px 0;padding:13px;border:1px solid var(--border);border-radius:8px}
+.extract-queue strong{font-size:12px}
+.fallback-ai-link{justify-content:center}
+.meal-plan-entry{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:16px 0 2px;padding:13px 15px;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.meal-plan-entry>div{display:flex;align-items:center;gap:11px;color:var(--accent)}
+.meal-plan-entry>div>span{display:grid;gap:3px;color:var(--ink)}
+.meal-plan-entry strong{font-size:13px;font-weight:600}
+.meal-plan-entry small{font-size:11px;color:var(--muted)}
+.meal-plan-entry .secondary{flex:none}
+.recipe-history-line{display:flex;min-height:22px;align-items:center;margin-top:8px}
+.recipe-history-badge{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:4px 7px;border-radius:5px;background:#f2efe9;color:#625d52;font-size:10px;line-height:1.2}
+.recipe-history-badge.is-signature{background:#f7ead8;color:#8d5627;font-weight:600}
+.recipe-card.highlighted{animation:recipe-saved-pulse 2.4s ease both;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent),0 8px 24px rgba(25,24,22,.08)}
+.recipe-pick-icon-enter-active,.recipe-pick-icon-leave-active{transition:opacity .14s ease,transform .14s ease}
+.recipe-pick-icon-enter-from{opacity:0;transform:scale(.45) rotate(-30deg)}
+.recipe-pick-icon-leave-to{opacity:0;transform:scale(.55) rotate(30deg)}
+.daily-dialog-enter-active,.daily-dialog-leave-active{transition:opacity .24s ease}
+.daily-dialog-enter-active .daily-modal,.daily-dialog-leave-active .daily-modal{transition:opacity .24s ease,transform .24s cubic-bezier(.2,.75,.25,1)}
+.daily-dialog-enter-from,.daily-dialog-leave-to{opacity:0}
+.daily-dialog-enter-from .daily-modal,.daily-dialog-leave-to .daily-modal{opacity:0;transform:translateY(14px) scale(.985)}
+@keyframes recipe-saved-pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 0%,transparent)}25%{box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 24%,transparent)}55%{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 12%,transparent)}}
+@media(prefers-reduced-motion:reduce){.recipe-card.highlighted{animation:none}.recipe-pick-icon-enter-active,.recipe-pick-icon-leave-active,.daily-dialog-enter-active,.daily-dialog-leave-active,.daily-dialog-enter-active .daily-modal,.daily-dialog-leave-active .daily-modal{transition:none}}
 .primary.is-saved,.secondary.is-saved{background:#6f8f5f;border-color:#6f8f5f;color:#fff}
 .profile{flex-wrap:wrap}
 .profile .avatar{border:0;padding:0;overflow:hidden;cursor:pointer;font-size:19px;width:48px;height:48px;transition:box-shadow .15s ease}

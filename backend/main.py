@@ -4,20 +4,24 @@
 接口约定见 docs/api.md。
 """
 import os
+import json
+from queue import Queue
 from pathlib import Path
+from threading import Thread
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
+from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 import httpx
 from sqlalchemy import create_engine, event, text
 
-from backend import ai_recipe, auth, cooking, deploy_guard, douguo_search, fridge, meal_plan, profile, quests, recipe_search, recipe_store as store
+from backend import ai_recipe, auth, cooking, deploy_guard, douguo_search, fridge, meal_plan, profile, quests, recipe_extract, recipe_search, recipe_store as store
 from backend.core import canonical_url, merge_ingredients, normalize, pantry_shortfall, quantity
 from backend.crawler import fetch_recipe
 from backend.media import MEDIA_DIR, download_recipe_images, save_upload
 from backend.recipe_schema import Recipe, draft_v2
-from backend.source_urls import import_url
+from backend.source_urls import import_url, is_xiaohongshu
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'data'
@@ -41,6 +45,17 @@ class Credentials(BaseModel):
     invite_code: str = Field(default='', max_length=128)
 class Link(BaseModel):
     url: str = Field(min_length=1, max_length=20000)
+class ImportText(BaseModel):
+    text: str = Field(min_length=1, max_length=50000)
+    source_url: str = Field(default='', max_length=20000)
+class ImportCompletion(BaseModel):
+    name: str = Field(default='', max_length=200)
+    ingredients: list[dict] = Field(default=[], max_length=200)
+    steps: list[dict | str] = Field(default=[], max_length=200)
+    minutes: str = Field(default='', max_length=100)
+    servings: str = Field(default='', max_length=100)
+    notes: str = Field(default='', max_length=50000)
+    original_text: str = Field(default='', max_length=50000)
 class ImportSearch(BaseModel):
     keyword: str = Field(min_length=1, max_length=30)
     index: int = 0
@@ -306,6 +321,131 @@ def import_recipe(link: Link, user: dict = Depends(current_user)):
         raise HTTPException(422, str(error))
 
 
+@app.post('/api/imports/progress')
+def import_recipe_progress(link: Link, user: dict = Depends(current_user)):
+    """流式返回采集阶段，供前端显示页面读取、结构提取和配图保存进度。"""
+    try:
+        original = import_url(link.url)
+        normalized = canonical_url(original)
+    except ValueError as error:
+        raise HTTPException(422, str(error))
+    if any(recipe['source']['url'] == normalized for recipe in store.list_recipes(engine, user['id'])):
+        raise HTTPException(409, '这个链接已经在你的食谱库中了')
+
+    def stream():
+        events = Queue()
+
+        def send(event, body):
+            events.put((event, body))
+
+        def work():
+            try:
+                draft = fetch_recipe(
+                    original,
+                    xhs_cookie=store.read_xhs_cookie(engine, user['id']),
+                    on_stage=lambda stage: send('progress', {'stage': stage}),
+                )
+                if any(recipe['source']['url'] == draft['source'] for recipe in store.list_recipes(engine, user['id'])):
+                    raise ValueError('这篇笔记已经在你的食谱库中了')
+                send('progress', {'stage': 'images'})
+                result = draft_v2(download_recipe_images(draft))
+                send('complete', result)
+            except ValueError as error:
+                send('error', {'message': str(error)})
+            except Exception:
+                send('error', {'message': '采集过程中发生错误，请稍后重试或使用正文提取'})
+            finally:
+                events.put(None)
+
+        def frame(event, body):
+            return f'event: {event}\ndata: {json.dumps(body, ensure_ascii=False)}\n\n'
+
+        yield frame('progress', {'stage': 'reading'})
+        Thread(target=work, daemon=True).start()
+        while True:
+            item = events.get()
+            if item is None:
+                break
+            yield frame(*item)
+
+    return StreamingResponse(stream(), media_type='text/event-stream', headers={
+        'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no',
+    })
+
+
+@app.post('/api/imports/extract')
+def extract_import_text(body: ImportText, user: dict = Depends(current_user)):
+    """用 AI 将粘贴的单篇或多篇正文整理为可编辑食谱草稿。"""
+    text_body = body.text.strip()
+    if not text_body:
+        raise HTTPException(422, '请先粘贴菜谱正文')
+    source_url = ''
+    if body.source_url.strip():
+        try:
+            source_url = canonical_url(body.source_url)
+        except ValueError:
+            pass
+    try:
+        result = recipe_extract.extract(text_body, ai_settings(user['id']))
+    except ValueError as error:
+        raise HTTPException(422, str(error))
+    drafts = []
+    for index, extracted in enumerate(result['recipes']):
+        recipe_source_url = source_url if index == 0 else ''
+        raw = {
+            'name': extracted['name'],
+            'source': {'url': recipe_source_url, 'author': 'AI 整理', 'original_text': text_body},
+            'minutes': extracted['minutes'],
+            'servings': extracted['servings'],
+            'ingredients': extracted['ingredients'],
+            'steps': extracted['steps'],
+            'notes': extracted['notes'],
+            'tags': [],
+            'images': [],
+            'import_warnings': extracted['warnings'],
+        }
+        drafts.append(draft_v2(raw, kind='ai_extracted', platform='xiaohongshu' if recipe_source_url and is_xiaohongshu(recipe_source_url) else 'douguo' if recipe_source_url else 'manual'))
+    return {'recipes': drafts, 'multi': result['multi']}
+
+
+@app.post('/api/imports/complete')
+def complete_import(body: ImportCompletion, user: dict = Depends(current_user)):
+    """按已知菜名、食材和原文生成缺失部分；调用方只应采用确实缺失的字段。"""
+    known_ingredients = [
+        {'name': str(item.get('name') or '').strip(), 'amount': str(item.get('amount') or '').strip()}
+        for item in body.ingredients if isinstance(item, dict) and str(item.get('name') or '').strip()
+    ]
+    known_steps = [
+        str(item.get('text') or '').strip() if isinstance(item, dict) else str(item).strip()
+        for item in body.steps
+    ]
+    known_steps = [step for step in known_steps if step]
+    missing = []
+    if not body.name.strip():
+        missing.append('菜名')
+    if not known_ingredients:
+        missing.append('食材和用量')
+    if not known_steps:
+        missing.append('制作步骤')
+    if not missing:
+        raise HTTPException(422, '菜谱内容完整，无需 AI 补全')
+    prompt = (
+        '请为这个待完善的菜谱生成完整、可操作的家常做法。已知信息必须优先保留；'
+        '只需特别补齐缺少的字段：%s。AI 新生成的内容会标注并由用户核对。\n'
+        '菜名：%s\n已知食材：%s\n已知耗时：%s\n已知份数：%s\n已有备注：%s\n原始正文：%s'
+        % ( '、'.join(missing), body.name.strip() or '未注明',
+            json.dumps(known_ingredients, ensure_ascii=False), body.minutes or '未注明',
+            body.servings or '未注明', body.notes or '无', body.original_text.strip() or '无')
+    )
+    try:
+        result = ai_recipe.generate(prompt, ai_settings(user['id']))
+    except ValueError as error:
+        raise HTTPException(422, str(error))
+    return {
+        'name': result['name'], 'minutes': result['minutes'], 'servings': result['servings'],
+        'ingredients': result['ingredients'], 'steps': result['steps'], 'notes': result['notes'],
+        'generated_fields': missing,
+    }
 @app.post('/api/imports/search')
 def search_recipe(body: ImportSearch, user: dict = Depends(current_user)):
     """按菜名搜索豆果，直接返回第 index 个未收藏的候选食谱。"""

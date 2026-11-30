@@ -7,14 +7,16 @@ URL = 'https://www.douguo.com/cookbook/3359224.html'
 
 def test_retry_connection_failure_then_parse():
     calls=[]
+    stages=[]
     def respond(request):
         calls.append(request)
         if len(calls)==1: raise httpx.ConnectError('TLS EOF',request=request)
         return httpx.Response(200,text=HTML)
-    r=fetch_recipe(URL,transport=httpx.MockTransport(respond))
+    r=fetch_recipe(URL,transport=httpx.MockTransport(respond),on_stage=stages.append)
     assert len(calls)==2
     assert r['name']=='测试食谱'
     assert r['steps']==['170度烘烤15分钟']
+    assert stages==['extracting']
 
 @pytest.mark.parametrize('status,message',[(404,'不存在'),(403,'限制'),(429,'频繁'),(302,'跳转')])
 def test_http_errors_not_retried(status,message):

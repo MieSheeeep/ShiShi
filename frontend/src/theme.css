@@ -233,6 +233,12 @@ input:focus, textarea:focus, select:focus {
   font: inherit;
   font-size: 13px;
 }
+.daily-slit-label {
+  flex-shrink: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
 .daily-slit-badge {
   flex-shrink: 0;
   padding: 2px 8px;

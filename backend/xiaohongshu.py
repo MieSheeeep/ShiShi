@@ -72,7 +72,7 @@ def parse_note(html, url):
             'steps':steps or [''], 'import_warnings':warnings,
             'source_images':list(dict.fromkeys(images)), 'step_images':[]}
 
-def fetch_xiaohongshu(value, *, transport=None, cookie=''):
+def fetch_xiaohongshu(value, *, transport=None, cookie='', on_stage=None):
     url = xhs_fetch_url(value)
     with httpx.Client(timeout=20, follow_redirects=False, transport=transport,
                       headers={'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -112,6 +112,8 @@ def fetch_xiaohongshu(value, *, transport=None, cookie=''):
                     html = b''.join(chunks).decode('utf-8',errors='replace')
                 if not is_note:
                     raise ValueError('小红书短链未返回笔记地址，请复制完整分享链接')
+                if on_stage:
+                    on_stage('extracting')
                 return parse_note(html,url)
             except httpx.TimeoutException as exc:
                 raise ValueError('读取小红书超时，请稍后重试') from exc
