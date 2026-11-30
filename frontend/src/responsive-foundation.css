@@ -476,17 +476,37 @@ main {
   .sidebar-brand-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 4px;
+    justify-content: flex-start;
+    min-height: 44px;
+    gap: 8px;
   }
 
-  .sidebar-brand-row .brand { min-width: 0; overflow: hidden; }
-  .sidebar-brand-row .brand-symbol { flex: none; }
-  .sidebar-toggle-btn { display: inline-grid; }
+  .sidebar-brand-row .brand {
+    min-width: 0;
+    padding-left: 0;
+    gap: 8px;
+    font-size: 19px;
+    letter-spacing: 1px;
+    overflow: visible;
+  }
+  .sidebar-brand-row .brand-symbol {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    transform: none;
+    flex: none;
+  }
+  .sidebar-brand-row .brand-symbol .kitchen-artwork {
+    width: 28px;
+    border-radius: 6px;
+  }
+  .sidebar-toggle-btn { display: inline-grid; flex: none; }
   .sidebar-brand-row .sidebar-toggle-btn { color: inherit; }
   .sidebar-brand-row .sidebar-toggle-btn:hover { background: #ffffff16; }
 
   .sidebar {
+    padding-left: 17px;
+    padding-right: 17px;
     overflow: visible;
   }
 
@@ -526,20 +546,21 @@ main {
   }
 
   .layout.sidebar-collapsed .sidebar {
-    padding-inline: 10px;
-    align-items: center;
+    padding-left: 17px;
+    padding-right: 17px;
+    align-items: flex-start;
   }
 
   .layout.sidebar-collapsed .sidebar::after {
     opacity: 0;
   }
 
-  .layout.sidebar-collapsed .sidebar .brand {
-    padding: 0;
-    justify-content: center;
+  .layout.sidebar-collapsed .sidebar .sidebar-brand-row {
+    justify-content: flex-start;
+    width: 100%;
   }
 
-  .layout.sidebar-collapsed .sidebar .sidebar-toggle-btn,
+  .layout.sidebar-collapsed .sidebar .brand,
   .layout.sidebar-collapsed .sidebar .sidebar-note,
   .layout.sidebar-collapsed .sidebar .brand-text,
   .layout.sidebar-collapsed .sidebar .sidebar-label,

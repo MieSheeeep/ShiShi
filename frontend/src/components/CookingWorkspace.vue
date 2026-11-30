@@ -357,6 +357,17 @@ function finishArtworkCue(event) {
 }
 
 async function complete() {
+  if (!draft.value) return
+  const pendingDishes = draft.value.dishes.filter(d => d.outcome === 'pending')
+  if (pendingDishes.length) {
+    for (const dish of pendingDishes) {
+      dishPatch(dish, { outcome: 'success' })
+    }
+  }
+  if (!effectiveDishes(draft.value).length) {
+    localError.value = '至少需要有一道菜选择「做成了」或「还想再练」，才能盖章封存记录。'
+    return
+  }
   wasRevenge.value = Object.values(priorNotes.value).some(p => p?.dish?.outcome === 'practice')
   questBefore.value = props.journal.quest ? JSON.parse(JSON.stringify(props.journal.quest)) : null
   await attempt(async () => {
@@ -489,47 +500,51 @@ const stageGoals = dish => starGoalsForDish(dish)
     </div>
 
     <!-- Celebration Poster Card -->
-    <article v-if="!draft && done && celebration" class="kj-card kj-celebrate" aria-live="polite">
-      <div class="kj-celebrate-top">
-        <span class="kj-seal">{{ celebration.badge }}<small>{{ done.cooked_on }}</small></span>
-        <KitchenArtwork :key="done.id" class="kj-celebrate-art" scene="seal" state="ready" :cue="sealedRecordId === done.id ? 'seal' : ''" />
-        <span class="kj-muted">第 {{ String(done.number).padStart(3, '0') }} 餐</span>
-      </div>
-      <h2>{{ celebration.headline }}</h2>
-      <p class="kj-muted">{{ celebration.subline }}</p>
+    <article v-if="!draft && done && celebration" :class="['kj-card', 'kj-celebrate', { 'has-photo': !!recordPhoto(done) }]" aria-live="polite">
+      <div class="kj-celebrate-main">
+        <div class="kj-celebrate-top">
+          <span class="kj-seal">{{ celebration.badge }}<small>{{ done.cooked_on }}</small></span>
+          <KitchenArtwork :key="done.id" class="kj-celebrate-art" scene="seal" state="ready" :cue="sealedRecordId === done.id ? 'seal' : ''" />
+          <span class="kj-muted">第 {{ String(done.number).padStart(3, '0') }} 餐</span>
+        </div>
+        <h2>{{ celebration.headline }}</h2>
+        <p class="kj-muted">{{ celebration.subline }}</p>
 
-      <div v-if="journal.feedback && !isQuestMeal" :class="['kj-feedback', { 'is-levelup': journal.feedback.levelUp }]" aria-live="polite">
-        <template v-if="journal.feedback.levelUp">
-          <span class="kj-feedback-tag">段位晋升</span>
-          <strong>{{ journal.feedback.levelUp.from }} → {{ journal.feedback.levelUp.to }}</strong>
-          <p>{{ journal.feedback.levelUp.to }} · {{ journal.feedback.stars }} 星</p>
-        </template>
-        <template v-else>
-          <span class="kj-feedback-tag">{{ journal.feedback.starGained ? '+' + journal.feedback.starGained + ' 星' : '已记录' }}</span>
-          <strong>{{ journal.feedback.title }} · {{ journal.feedback.stars }} 星</strong>
-          <p v-if="journal.feedback.nextTitle">距离「{{ journal.feedback.nextTitle }}」还差 {{ journal.feedback.remaining }} 分</p>
-          <p v-else>王者星数不封顶，继续累积</p>
-        </template>
-      </div>
+        <div v-if="journal.feedback && !isQuestMeal" :class="['kj-feedback', { 'is-levelup': journal.feedback.levelUp }]" aria-live="polite">
+          <template v-if="journal.feedback.levelUp">
+            <span class="kj-feedback-tag">段位晋升</span>
+            <strong>{{ journal.feedback.levelUp.from }} → {{ journal.feedback.levelUp.to }}</strong>
+            <p>{{ journal.feedback.levelUp.to }} · {{ journal.feedback.stars }} 星</p>
+          </template>
+          <template v-else>
+            <span class="kj-feedback-tag">{{ journal.feedback.starGained ? '+' + journal.feedback.starGained + ' 星' : '已记录' }}</span>
+            <strong>{{ journal.feedback.title }} · {{ journal.feedback.stars }} 星</strong>
+            <p v-if="journal.feedback.nextTitle">距离「{{ journal.feedback.nextTitle }}」还差 {{ journal.feedback.remaining }} 分</p>
+            <p v-else>王者星数不封顶，继续累积</p>
+          </template>
+        </div>
 
-      <img v-if="recordPhoto(done)" class="kj-celebrate-photo" :src="recordPhoto(done)" alt="这一餐的成品照" />
-      <div class="kj-dish-tags">
-        <span v-for="dish in effectiveDishes(done)" :key="dish.id" :class="['kj-dish-chip', 'is-' + dish.outcome]">
-          {{ dish.snapshot.name }}
-          <em>{{ dish.outcome === 'success' ? '做成了' : '还想再练' }}</em>
-        </span>
+        <div class="kj-dish-tags">
+          <span v-for="dish in effectiveDishes(done)" :key="dish.id" :class="['kj-dish-chip', 'is-' + dish.outcome]">
+            {{ dish.snapshot.name }}
+            <em>{{ dish.outcome === 'success' ? '做成了' : '还想再练' }}</em>
+          </span>
+        </div>
+        <p v-if="done.note" class="kj-quote">{{ done.note }}</p>
+        <div v-if="hasFreshAwards" class="kj-awards" aria-label="本关奖励">
+          <p v-if="awards.stars" class="kj-award-stars"><Star :size="15" /> 本关 +{{ awards.stars }} 星</p>
+          <p v-if="awards.rankUp"><Award :size="15" /> 段位晋升：{{ awards.rankUp }}</p>
+          <p v-for="secret in awards.secrets" :key="secret.id"><BookOpen :size="15" /> 解锁秘籍：{{ secret.title }}</p>
+          <p v-for="egg in awards.eggs" :key="egg.id"><Sparkles :size="15" /> 隐藏彩蛋：{{ egg.title }}</p>
+          <p v-for="chapter in awards.chapters" :key="chapter.id"><Trophy :size="15" /> 获得称号「{{ chapter.badge }}」</p>
+        </div>
+        <div class="kj-actions">
+          <button class="kj-primary" @click="emit('records')">去看下厨记录 <ArrowRight :size="15" /></button>
+          <button @click="dismissDone">继续闯关</button>
+        </div>
       </div>
-      <p v-if="done.note" class="kj-quote">{{ done.note }}</p>
-      <div v-if="hasFreshAwards" class="kj-awards" aria-label="本关奖励">
-        <p v-if="awards.stars" class="kj-award-stars"><Star :size="15" /> 本关 +{{ awards.stars }} 星</p>
-        <p v-if="awards.rankUp"><Award :size="15" /> 段位晋升：{{ awards.rankUp }}</p>
-        <p v-for="secret in awards.secrets" :key="secret.id"><BookOpen :size="15" /> 解锁秘籍：{{ secret.title }}</p>
-        <p v-for="egg in awards.eggs" :key="egg.id"><Sparkles :size="15" /> 隐藏彩蛋：{{ egg.title }}</p>
-        <p v-for="chapter in awards.chapters" :key="chapter.id"><Trophy :size="15" /> 获得称号「{{ chapter.badge }}」</p>
-      </div>
-      <div class="kj-actions">
-        <button class="kj-primary" @click="emit('records')">去看下厨记录 <ArrowRight :size="15" /></button>
-        <button @click="dismissDone">继续闯关</button>
+      <div v-if="recordPhoto(done)" class="kj-celebrate-media">
+        <img class="kj-celebrate-photo" :src="recordPhoto(done)" alt="这一餐的成品照" />
       </div>
     </article>
 
@@ -899,10 +914,12 @@ const stageGoals = dish => starGoalsForDish(dish)
           <label>关于这一餐（可选）
             <textarea :value="draft.note" maxlength="1000" placeholder="今天和谁一起吃、心情如何…" @input="patch({ note: $event.target.value })" />
           </label>
+          <p v-if="localError || journal.error" class="kj-finish-error" role="alert">{{ localError || journal.error }}</p>
+          <p v-else-if="draft.dishes.some(d => d.outcome === 'pending')" class="kj-muted">未勾选结果的菜品将默认按「做成了」记录。</p>
           <div class="kj-actions">
             <button type="button" @click="finishing = false">回步骤</button>
-            <button type="button" class="kj-primary" :disabled="journal.saving || !!journal.uploading || draft.dishes.some(d => d.outcome === 'pending') || !effectiveDishes(draft).length" @click="complete">
-              <Check :size="17" /> {{ journal.uploading ? '照片上传中…' : journal.saving ? '保存中…' : '盖章封存这一餐' }}
+            <button type="button" class="kj-primary" :disabled="journal.saving || !!journal.uploading || journal.finalizing" @click="complete">
+              <Check :size="17" /> {{ journal.uploading ? '照片上传中…' : journal.saving || journal.finalizing ? '保存中…' : '盖章封存这一餐' }}
             </button>
           </div>
         </article>

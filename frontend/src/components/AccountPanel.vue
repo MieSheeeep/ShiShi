@@ -7,8 +7,8 @@ import { RANK_RULE, rankTiers } from '../kitchenQuest'
 import { notify } from '../toast'
 import XhsLogin from './XhsLogin.vue'
 
-const props = defineProps({ username: String, nickname: String, avatar: String, level: Object, meals: Number, initialTab: { type: String, default: 'account' } })
-const emit = defineEmits(['close', 'logout', 'avatar-changed', 'nickname-changed', 'replay-onboarding'])
+const props = defineProps({ username: String, nickname: String, avatar: String, level: Object, meals: Number, initialTab: { type: String, default: 'account' }, showMealPlan: { type: Boolean, default: true } })
+const emit = defineEmits(['close', 'logout', 'avatar-changed', 'nickname-changed', 'replay-onboarding', 'toggle-meal-plan'])
 
 const base = ref(''), model = ref(''), key = ref(''), hint = ref(''), picked = ref('')
 const aiBusy = ref(false), testing = ref(false), aiError = ref(''), aiOk = ref('')
@@ -19,7 +19,7 @@ const passwordBusy = ref(false), passwordError = ref('')
 const deletePassword = ref(''), deleteBusy = ref(false), deleteError = ref(''), deleteConfirm = ref(false)
 
 const settingsPages = [
-  { id: 'account', label: '账户', title: '账户与资料', icon: UserRound, keywords: '头像 昵称 用户名 修改密码 退出登录 删除账户 注销' },
+  { id: 'account', label: '账户', title: '账户与资料', icon: UserRound, keywords: '头像 昵称 用户名 修改密码 退出登录 删除账户 注销 饮食计划 侧栏 导航' },
   { id: 'rank', label: '段位与成长', icon: Trophy, keywords: '段位 星级 进度 积分 餐次 阶梯' },
   { id: 'ai', label: 'AI 助手', title: 'AI 食谱助手', icon: Sparkles, keywords: '服务商 模型 Base URL API Key 保存 测试 配置' },
   { id: 'xhs', label: '小红书导入', icon: NotebookPen, keywords: '小红书 登录态 Cookie 笔记 导入' },
@@ -242,6 +242,18 @@ async function deleteAccount() {
             <button type="submit" class="settings-primary" :class="{ 'is-saved': passwordSaved }" :disabled="passwordBusy || !oldPassword || !newPassword || !confirmPassword">{{ passwordBusy ? '更新中…' : passwordSaved ? '已更新' : '更新密码' }}</button>
           </div>
         </form>
+
+        <section class="settings-row settings-row-inline">
+          <div>
+            <h4>侧栏显示「饮食计划」</h4>
+            <p>在左侧导航栏显示每周饮食计划入口，方便安排本周三餐。</p>
+          </div>
+          <div class="settings-actions">
+            <button type="button" role="switch" :aria-checked="props.showMealPlan" :class="{ 'settings-primary': props.showMealPlan }" @click="emit('toggle-meal-plan', !props.showMealPlan)">
+              {{ props.showMealPlan ? '已开启' : '已隐藏' }}
+            </button>
+          </div>
+        </section>
 
         <section class="settings-row settings-row-inline">
           <div>

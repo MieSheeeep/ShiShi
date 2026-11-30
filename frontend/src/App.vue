@@ -103,7 +103,20 @@ async function completeWelcome(data){
 function dismissPageGuide(){syncOnboarding(markPageSeen(onboarding.value,page.value))}
 function mutePageGuides(){syncOnboarding(muteAllGuides(onboarding.value))}
 function replayOnboarding(){if(!user.value)return;accountPopoverOpen.value=false;onboarding.value=resetOnboarding(user.value.id);accountOpen.value=false;welcomeOpen.value=true}
-const nav=[['recipes','首页',House,'首页'],['pantry','按食材搜菜',Refrigerator,'搜菜'],['today','厨房闯关',Flame,'闯关'],['records','下厨记录',NotebookPen,'记录']]
+const showMealPlan = ref(true)
+try { showMealPlan.value = localStorage.getItem('shishi-show-meal-plan') !== '0' } catch {}
+function setShowMealPlan(next) {
+  showMealPlan.value = Boolean(next)
+  try { localStorage.setItem('shishi-show-meal-plan', showMealPlan.value ? '1' : '0') } catch {}
+  if (!showMealPlan.value && page.value === 'meal-plan') page.value = 'recipes'
+}
+const nav=computed(()=>[
+  ['recipes','首页',House,'首页'],
+  ['pantry','按食材搜菜',Refrigerator,'搜菜'],
+  ...(showMealPlan.value ? [['meal-plan','饮食计划',CalendarDays,'计划']] : []),
+  ['today','厨房闯关',Flame,'闯关'],
+  ['records','下厨记录',NotebookPen,'记录'],
+])
 const pageLabel=computed(()=>({'meal-plan':'每周饮食计划',menu:'本次菜单',shopping:'采购清单'})[page.value]||nav.find(n=>n[0]===page.value)?.[1])
 const selectionPage = computed(() => page.value === 'recipes' || page.value === 'pantry')
 const hasSelection = computed(() => selectionPage.value && selected.value.length > 0 && !managing.value)
@@ -371,12 +384,18 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
 }">
   <aside id="desktop-sidebar" class="sidebar">
     <div class="sidebar-brand-row">
+      <button type="button" class="sidebar-toggle-btn" aria-controls="desktop-sidebar" aria-keyshortcuts="Control+B" :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" :title="sidebarCollapsed ? '展开侧边栏 (Ctrl+B)' : '收起侧边栏 (Ctrl+B)'" @click="toggleSidebar">
+        <PanelLeftOpen v-if="sidebarCollapsed" :size="18" aria-hidden="true" />
+        <PanelLeftClose v-else :size="18" aria-hidden="true" />
+      </button>
       <a class="brand" href="#/recipes" aria-label="掌勺计划" @click.prevent="navigate('recipes')"><span class="brand-symbol"><KitchenArtwork /></span><span class="brand-text">掌勺计划<small>CHEF PLAN</small></span></a>
-      <button type="button" class="sidebar-toggle-btn" aria-controls="desktop-sidebar" aria-label="收起侧边栏" aria-keyshortcuts="Control+B" title="收起侧边栏 (Ctrl+B)" @click="collapseSidebarFromBrand">
-        <PanelLeftClose :size="18" aria-hidden="true" />
+    </div>
+    <div class="mobile-profile">
+      <button type="button" class="mobile-avatar" :class="{ 'has-label': avatarUrl || (nickname || user.username).length > 1 }" @click="openAccount" :aria-label="'设置：' + (nickname || user.username)" title="设置">
+        <span class="mobile-avatar-dot"><img v-if="avatarUrl" :src="avatarUrl" alt="" /><template v-else>{{ (nickname || user.username).slice(0, 1) }}</template></span>
+        <span v-if="avatarUrl || (nickname || user.username).length > 1" class="mobile-nickname">{{ nickname || user.username }}</span>
       </button>
     </div>
-    <div class="mobile-profile"><span class="mobile-nickname">{{ nickname || user.username }}</span><button class="mobile-avatar" @click="openAccount" :aria-label="'设置：' + (nickname || user.username)" title="设置"><img v-if="avatarUrl" :src="avatarUrl" alt="" /><template v-else>{{ (nickname || user.username).slice(0, 1) }}</template></button></div>
     <p class="sidebar-label">我的厨房</p>
     <nav aria-label="厨房导航"><button v-for="[id,label,icon,shortLabel] in nav" :key="id" :class="{active:page===id}" :aria-current="page===id?'page':undefined" :title="sidebarCollapsed ? label : undefined" @click="navigate(id)" :aria-label="label"><component :is="icon" :size="19"/><span class="nav-label">{{label}}</span><span class="mobile-nav-label" aria-hidden="true">{{shortLabel}}</span></button></nav>
     <div ref="accountProfile" class="profile">
@@ -401,10 +420,6 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
   <main>
     <header class="topbar">
       <div class="topbar-left">
-        <button ref="topbarSidebarToggle" type="button" class="sidebar-toggle-btn" aria-controls="desktop-sidebar" aria-keyshortcuts="Control+B" :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" :title="sidebarCollapsed ? '展开侧边栏 (Ctrl+B)' : '收起侧边栏 (Ctrl+B)'" @click="toggleSidebar">
-          <PanelLeftOpen v-if="sidebarCollapsed" :size="18" aria-hidden="true" />
-          <PanelLeftClose v-else :size="18" aria-hidden="true" />
-        </button>
         <span>我的厨房 <span class="slash">/</span> {{pageLabel}}</span>
       </div>
     </header>
@@ -433,8 +448,7 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
           <section class="library-tools" data-tour="recipe-search"><label class="search"><Search :size="16"/><input v-model="query" placeholder="搜索菜名、食材或标签" aria-label="搜索食谱"/></label></section>
           <DailyFeature data-tour="daily-strip" @collect="collectDailyRecipe"/>
         </div>
-        <div class="filter-toolbar"><div class="filter-groups"><div v-for="group in filterGroups" :key="group.id" class="tag-choice-group"><strong>{{group.name}}</strong><div class="tag-options"><button v-for="tag in group.tags" :key="tag.id" :class="{chosen:activeTags.includes(tag.id)}" :aria-pressed="activeTags.includes(tag.id)" @click="toggleTag(tag.id)">{{tag.name}}</button></div></div><button v-if="activeTags.length" class="text-button" @click="activeTags=[]">清除</button></div><div class="library-actions"><button class="text-button" @click="tagManager=true">标签</button><button class="text-button" @click="edit()"><Plus :size="14"/>手写</button><button v-if="!managing" class="text-button" @click="startManage">管理</button></div></div>
-        <section class="meal-plan-entry"><div><CalendarDays :size="18"/><span><strong>每周饮食计划</strong><small>安排本周三餐，汇总采购清单</small></span></div><button class="secondary" type="button" @click="page='meal-plan'">打开计划 <ArrowRight :size="15"/></button></section>
+        <div class="filter-toolbar"><div class="filter-groups"><div v-for="group in filterGroups" :key="group.id" class="tag-choice-group"><strong>{{group.name}}</strong><div class="tag-options"><button v-for="tag in group.tags" :key="tag.id" :class="{chosen:activeTags.includes(tag.id)}" :aria-pressed="activeTags.includes(tag.id)" @click="toggleTag(tag.id)">{{tag.name}}</button></div></div><button v-if="activeTags.length" class="text-button" @click="activeTags=[]">清除</button></div><div class="library-actions"><button class="text-button" @click="tagManager=true">标签</button><button class="text-button" @click="edit()"><Plus :size="14"/>手写</button><button class="text-button" :class="{ chosen: managing }" :aria-pressed="managing" @click="managing ? exitManage() : startManage()">{{ managing ? '完成管理' : '管理' }}</button></div></div>
         <div class="recipe-grid" data-tour="recipe-grid"><article v-for="(r,index) in pagedRecipes" :key="r.id" :data-recipe-id="r.id" class="recipe-card" :class="{picked:picked.includes(r.id),highlighted:highlightRecipeId===r.id}" @click="managing?pickRecipe(r.id):detail=r"><div class="card-art" :class="['tone-'+(index%6),{'has-cover':r.cover}]"><img v-if="r.cover" class="card-cover" :src="r.cover" :alt="r.name+'成品图'" loading="lazy"/><span v-else class="food-emoji">{{r.emoji||'🍲'}}</span><span class="card-source">{{sourceLabel(r)}}</span><button class="select-recipe" :class="{checked:managing?picked.includes(r.id):selected.includes(r.id)}" :aria-pressed="managing?picked.includes(r.id):selected.includes(r.id)" @click.stop="managing?pickRecipe(r.id):toggle(r.id)" :aria-label="(managing?'选择删除':'选择')+r.name"><Transition name="recipe-pick-icon" mode="out-in"><Check v-if="managing?picked.includes(r.id):selected.includes(r.id)" :key="'checked'" :size="16"/><Plus v-else :key="'add'" :size="16"/></Transition></button></div><div class="card-body"><div class="card-title"><h3>{{r.name}}</h3><ArrowUpRight :size="16"/></div><div class="recipe-history-line"><span v-if="recipeHistoryBadges.get(r.id)" class="recipe-history-badge" :class="'is-'+recipeHistoryBadges.get(r.id).kind"><Flame v-if="recipeHistoryBadges.get(r.id).kind==='signature'" :size="12"/>{{recipeHistoryBadges.get(r.id).label}}</span></div><p>{{r.ingredients.slice(0,3).map(i=>i.name).join(' · ')}}</p><div class="card-bottom"><span class="small-tag">{{r.tags.slice(0,2).map(t=>t.name).join(' · ')||'未分类'}}</span><span class="card-duration"><Clock3 :size="12"/>{{r.minutes? r.minutes+' 分钟':'未注明'}}</span><button v-if="!managing" type="button" class="card-cook-btn" :disabled="cookingBusy" :aria-label="'开火：' + r.name" @click.stop="beginCooking([r.id])"><Flame :size="13" aria-hidden="true"/> 开火</button></div></div></article><button class="add-card" @click="openImporter"><span><Plus :size="22"/></span><strong>导入新食谱</strong><p>豆果、小红书或 AI 生成</p></button></div>
         <div class="recipe-pager" v-if="pageCount>1"><button class="text-button" :disabled="listPage<=1" @click="gotoPage(listPage-1)">上一页</button><span class="pager-info">{{listPage}} / {{pageCount}}</span><button class="text-button" :disabled="listPage>=pageCount" @click="gotoPage(listPage+1)">下一页</button></div>
         <p v-if="recipes.length&&!filtered.length" class="empty">还没有匹配的食谱，换个词或导入一道新菜吧。</p>
@@ -479,7 +493,7 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
   <RecipeEditor v-if="editor" :key="`${importMeta?.index??'editor'}:${editorGeneration}`" :recipe="editor" :catalog="catalog" :busy="busy" :error="error" :search-meta="importMeta" @cancel="cancelEditor" @save="save" @complete="completeImport" @next="nextImport" @catalog-change="load" @manage-tags="tagManager=true"/>
   <RecipeDetail v-if="detail" :key="detail.id" :recipe="detail" :done="done" :selected="selected.includes(detail.id)" @close="detail=null" @edit="edit" @remove="remove" @toggle="toggle" @cook="beginCooking([$event])"/>
   <TagManager v-if="tagManager" :catalog="catalog" @close="tagManager=false" @changed="load"/>
-  <AccountPanel v-if="accountOpen" :username="user.username" :nickname="nickname" :avatar="avatarUrl" :level="journal.summary.level" :meals="journal.summary.meals" :initial-tab="accountTab" @close="accountOpen=false" @logout="signOut" @avatar-changed="setAvatar" @nickname-changed="setNickname" @replay-onboarding="replayOnboarding"/>
+  <AccountPanel v-if="accountOpen" :username="user.username" :nickname="nickname" :avatar="avatarUrl" :level="journal.summary.level" :meals="journal.summary.meals" :initial-tab="accountTab" :show-meal-plan="showMealPlan" @close="accountOpen=false" @logout="signOut" @avatar-changed="setAvatar" @nickname-changed="setNickname" @replay-onboarding="replayOnboarding" @toggle-meal-plan="setShowMealPlan"/>
   <OnboardingWelcome v-if="welcomeOpen" :existing-names="recipeNames"
     @close="closeWelcome" @completed="completeWelcome" @imported="completeWelcome"/>
   <TonightPicker v-if="tonightOpen" :recipes="recipes" @close="tonightOpen = false"

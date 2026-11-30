@@ -59,16 +59,54 @@
   }
 
   .kj-workspace .kj-rank-main {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .kj-workspace:has(> .kj-chapters) .kj-rank-main {
     display: grid;
     gap: 8px;
   }
 
   .kj-workspace .kj-rank-emblem {
+    justify-self: start;
+    width: fit-content;
+    flex: none;
     grid-auto-flow: column;
     justify-content: start;
     align-items: center;
     gap: 8px;
-    padding: 4px 8px;
+    padding: 6px 12px;
+  }
+
+  .kj-workspace .kj-celebrate {
+    max-width: none;
+    margin: 0;
+    padding: 26px 28px;
+  }
+
+  .kj-workspace .kj-celebrate.has-photo {
+    grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+    align-items: center;
+    gap: 28px;
+  }
+
+  .kj-workspace .kj-celebrate-main {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .kj-workspace .kj-celebrate-media {
+    min-width: 0;
+  }
+
+  .kj-workspace .kj-celebrate-photo {
+    max-height: 360px;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: 14px;
   }
 
   .kj-workspace .kj-rank-tools .kj-soft-btn {

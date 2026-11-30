@@ -355,16 +355,24 @@
 /* Anti-stacking editorial Home header + side-by-side search & daily strip */
 .home-utility-bar {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin-bottom: 12px;
+  max-width: 100%;
 }
 
+.home-utility-bar > *,
 .home-utility-bar .library-tools,
 .home-utility-bar .daily-slit,
 .home-utility-bar .daily-feature,
 .home-utility-bar .daily-strip {
   margin: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.home-utility-bar .daily-slit {
+  overflow: hidden;
 }
 
 @media (min-width: 1024px) {

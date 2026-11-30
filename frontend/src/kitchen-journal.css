@@ -454,12 +454,22 @@
 .kj-celebrate {
   position: relative;
   overflow: hidden;
-  max-width: 600px;
-  margin: 0 auto;
-  padding: 24px 22px;
+  max-width: 100%;
+  margin: 0;
+  padding: 22px 20px;
   display: grid;
-  gap: 14px;
+  gap: 16px;
   background: linear-gradient(180deg, #FFFFFF 0%, #FAF5EE 100%);
+}
+.kj-celebrate-main { display: grid; gap: 12px; min-width: 0; }
+.kj-celebrate-media { min-width: 0; }
+.kj-finish-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fdf0ed;
+  color: #a63e2d;
+  font-size: 13px;
 }
 .kj-celebrate-top { display: flex; align-items: center; justify-content: space-between; }
 .kj-celebrate h2 { font-size: 24px; }
@@ -743,7 +753,7 @@
 .kj-rank-copy { flex: 1 1 auto; min-width: 0; display: grid; gap: 7px; }
 .kj-rank-track { height: 8px; border-radius: 999px; background: var(--kj-soft); overflow: hidden; border: 1px solid var(--kj-line); }
 .kj-rank-track i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--kj-copper), var(--kj-accent)); transition: width .35s ease; }
-.kj-awards { display: grid; gap: 4px; margin: 8px 0 2px; padding: 10px 12px; border-radius: 12px; background: #fff8e9; border: 1px dashed #e4c58f; color: #6b4717; font-size: 13px; font-weight: 650; }
+.kj-awards { display: flex; flex-wrap: wrap; gap: 8px 16px; width: fit-content; max-width: 100%; margin: 8px 0 2px; padding: 10px 14px; border-radius: 12px; background: #fff8e9; border: 1px dashed #e4c58f; color: #6b4717; font-size: 13px; font-weight: 650; }
 .kj-awards p { display: flex; align-items: center; gap: 6px; margin: 0; }
 .kj-award-stars { color: #a3611f; }
 .kj-stage-stars { display: inline-flex; gap: 2px; color: #cfc8bb; }
@@ -796,7 +806,7 @@
 }
 @media (max-width: 650px) {
   .kj-rank-main { flex-direction: column; }
-  .kj-rank-emblem { width: 100%; grid-auto-flow: column; justify-content: center; }
+  .kj-rank-emblem { width: fit-content; align-self: flex-start; grid-auto-flow: column; justify-content: start; gap: 8px; padding: 6px 12px; }
   .kj-head-badges { width: 100%; justify-content: flex-start; }
   .kj-briefing h2, .kj-rules h2 { font-size: 20px; }
   .kj-modal { padding: 10px; align-items: end; }
