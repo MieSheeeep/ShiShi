@@ -26,7 +26,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .art-sample-page { animation: kitchen-page-enter var(--art-enter) var(--art-ease) both; }
   .art-sample :is(.primary, .secondary):enabled svg {
     transition: transform var(--art-enter) var(--art-press);
   }
@@ -36,7 +35,3 @@
   }
 }
 
-@keyframes kitchen-page-enter {
-  from { opacity: .72; translate: 0 4px; }
-  to { opacity: 1; translate: 0 0; }
-}

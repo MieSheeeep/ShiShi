@@ -1,0 +1,193 @@
+:root {
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-12: 48px;
+  --content-max: 1200px;
+  --reading-max: 720px;
+  --radius-frame: 16px;
+  --radius-card: 12px;
+  --touch-min: 44px;
+  --brand-pine: #1f3d31;
+  --brand-seal: #a63e2d;
+  --brand-copper: #b9873e;
+}
+
+.layout {
+  --sidebar-width: 0px;
+  --content-gutter: var(--sp-4);
+  --content-top: var(--sp-4);
+  --nav-space: calc(52px + 2 * var(--sp-2) + 1px + env(safe-area-inset-bottom));
+  --float-bottom: calc(var(--nav-space) + var(--sp-3));
+  --float-center: calc(50% + var(--sidebar-width) / 2);
+  --selection-height: calc(2 * var(--touch-min) + 3 * var(--sp-2) + 2px);
+  --selection-bottom: var(--float-bottom);
+}
+
+.layout.has-cooking-pill {
+  --pill-top: calc(var(--float-bottom) + var(--touch-min));
+  --selection-bottom: calc(var(--pill-top) + var(--sp-4));
+}
+
+.layout.has-selection-bar {
+  --selection-top: calc(var(--selection-bottom) + var(--selection-height));
+}
+
+.layout.has-selection-tab {
+  --selection-top: calc(var(--float-bottom) + var(--touch-min));
+}
+
+.layout > main {
+  margin-left: var(--sidebar-width);
+}
+
+.layout .content {
+  max-width: var(--content-max);
+  padding: var(--content-top) var(--content-gutter)
+    calc(max(var(--nav-space), var(--selection-top, 0px), var(--pill-top, 0px)) + var(--sp-6));
+}
+
+.layout .selection-bar,
+.layout .selection-preview {
+  left: var(--float-center);
+  border-radius: var(--radius-card);
+}
+
+.layout .selection-bar {
+  bottom: var(--selection-bottom);
+  width: max-content;
+  max-width: calc(100% - var(--sidebar-width) - 2 * var(--content-gutter));
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+}
+
+.layout .selection-preview {
+  bottom: calc(var(--selection-bottom) + var(--selection-height) + var(--sp-2));
+  width: min(440px, calc(100% - 2 * var(--content-gutter)));
+  max-height: 35vh;
+  overflow: auto;
+}
+
+.layout .bar-tab {
+  left: calc(var(--sidebar-width) + var(--content-gutter));
+  bottom: var(--float-bottom);
+}
+
+.layout .live-cooking-pill {
+  right: max(var(--content-gutter), env(safe-area-inset-right));
+  bottom: var(--float-bottom);
+  max-width: min(320px, calc(100% - 2 * var(--content-gutter)));
+}
+
+.layout .live-cooking-pill svg { flex: none; }
+
+.modal { border-radius: var(--radius-frame); }
+
+.modal .close,
+.onboarding-close,
+.selection-bar > button,
+.selection-preview .preview-head-actions button,
+.bar-tab,
+.live-cooking-pill {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+}
+
+:is(.modal .close, .onboarding-close, .kj button.kj-icon-btn, .select-recipe, .card-cook-btn,
+  .sidebar nav button, .mobile-avatar, .selection-bar > button, .selection-preview button,
+  .bar-tab, .layout .live-cooking-pill):focus-visible {
+  outline: 2px solid var(--brand-copper);
+  outline-offset: 2px;
+}
+
+@media (width < 1024px) {
+  .layout .sidebar {
+    position: relative;
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    padding: max(var(--sp-2), env(safe-area-inset-top)) var(--content-gutter) var(--sp-2);
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--paper);
+  }
+
+  .layout .topbar { display: none; }
+  .layout .sidebar .brand { flex: none; }
+  .layout .sidebar nav button { min-width: 0; }
+  .layout .sidebar nav button.active {
+    background: transparent;
+    color: var(--brand-seal);
+    font-weight: 600;
+  }
+
+  .layout .selection-bar {
+    width: min(540px, calc(100% - 2 * var(--content-gutter)));
+    flex-wrap: wrap;
+    justify-content: center;
+    white-space: normal;
+  }
+
+  .kj button.kj-icon-btn,
+  .select-recipe,
+  .card-cook-btn {
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+  }
+}
+
+@media (width >= 768px) {
+  .layout {
+    --content-gutter: var(--sp-6);
+    --content-top: var(--sp-6);
+    --selection-height: calc(var(--touch-min) + 2 * var(--sp-2) + 2px);
+  }
+}
+
+@media (768px <= width < 1024px) {
+  .layout .sidebar nav {
+    inset-inline: var(--sp-6);
+    max-width: 560px;
+    margin-inline: auto;
+    border-inline: 1px solid var(--border);
+    border-radius: var(--radius-frame) var(--radius-frame) 0 0;
+  }
+}
+
+@media (width >= 1024px) {
+  .layout {
+    --sidebar-width: 220px;
+    --content-gutter: var(--sp-8);
+    --content-top: var(--sp-8);
+    --nav-space: var(--sp-2);
+    --float-bottom: 20px;
+  }
+
+  .layout .sidebar {
+    position: fixed;
+    width: var(--sidebar-width);
+    padding-inline: var(--sp-4);
+  }
+
+  .layout .topbar { padding-inline: var(--content-gutter); }
+  .layout .live-cooking-pill { right: var(--sp-6); }
+}
+
+@media (width >= 1280px) {
+  .layout { --sidebar-width: 240px; }
+  .layout .sidebar { padding-inline: var(--sp-6); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kitchen-page { animation: kitchen-page-enter 180ms var(--spring-smooth); }
+}
+
+@keyframes kitchen-page-enter {
+  from { opacity: .72; translate: 0 4px; }
+  to { opacity: 1; translate: none; }
+}

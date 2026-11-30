@@ -301,11 +301,7 @@ input:focus, textarea:focus, select:focus {
 
 /* Mobile-first tightening */
 @media (max-width: 768px) {
-  .sidebar { padding: 10px 16px; background: var(--paper); }
-  .topbar { display: none; }
-  .content { padding: 14px 14px calc(88px + env(safe-area-inset-bottom)); }
   .sidebar nav { background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(10px); border-color: var(--border); }
-  .sidebar nav button.active { background: transparent; color: var(--green); font-weight: 600; }
   .layout .recipe-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;

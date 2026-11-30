@@ -6,7 +6,6 @@ import { MEAL_SLOTS } from '../mealSlots.js'
 import { buildQuestView, allStages, stageById, stageForDish, starGoalsForDish, noteLength, starPips, rankTiers, rankLine, questAwards, hasAwards, cheerFor, formatElapsed, blindBoxOptions, elapsedSince, movePhotoToCover, parseStepDuration, RANK_RULE, QUEST_STAR_RULES, RANK_TIERS } from '../kitchenQuest.js'
 import CookingRecordDetail from './CookingRecordDetail.vue'
 import KitchenArtwork from './KitchenArtwork.vue'
-import '../kitchen-journal.css'
 
 const props = defineProps({
   journal: { type: Object, required: true },

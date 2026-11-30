@@ -768,11 +768,6 @@ main {
   }
 }
 
-@media (max-width: 768px) {
-  .live-cooking-pill { bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
-  .layout.has-selection .live-cooking-pill { top: calc(4rem + env(safe-area-inset-top)); bottom: auto; }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .layout > main::before { animation: craft-ambient-drift 24s ease-in-out infinite alternate; }
   :is(.kj-primary, .live-cooking-pill) { transition: transform 240ms var(--spring-snappy), box-shadow 180ms ease; }
@@ -828,9 +823,9 @@ main {
   .spotlight-ring::after, .spotlight-step { animation: none; }
 }
 
-@media (min-width: 769px) {
+@media (min-width: 1024px) {
   .layout .sidebar {
-    background: linear-gradient(180deg, #1f3d31 0%, #172e25 100%);
+    background: linear-gradient(180deg, var(--brand-pine) 0%, #172e25 100%);
     border-right-color: #29483a;
     color: #f8f1e3;
   }

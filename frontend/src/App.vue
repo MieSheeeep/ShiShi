@@ -72,6 +72,9 @@ function mutePageGuides(){syncOnboarding(muteAllGuides(onboarding.value))}
 function replayOnboarding(){if(!user.value)return;onboarding.value=resetOnboarding(user.value.id);accountOpen.value=false;welcomeOpen.value=true}
 const nav=[['recipes','首页',House,'首页'],['pantry','按食材搜菜',Refrigerator,'搜菜'],['today','厨房闯关',Flame,'闯关'],['records','下厨记录',NotebookPen,'记录']]
 const pageLabel=computed(()=>({menu:'本次菜单',shopping:'采购清单'})[page.value]||nav.find(n=>n[0]===page.value)?.[1])
+const selectionPage = computed(() => page.value === 'recipes' || page.value === 'pantry')
+const hasSelection = computed(() => selectionPage.value && selected.value.length > 0 && !managing.value)
+const showCookingPill = computed(() => journal.draft && page.value !== 'today' && page.value !== 'recipes')
 watch(page,(value)=>{window.scrollTo({top:0});if(value==='records')journal.loadRecords({page:1,state:'completed',month:'',dish_key:''}).catch(()=>{})})
 function navigate(value){page.value=value;error.value='';if(value==='pantry')pantryStart.value='inventory'}
 function openCooking(){if(user.value&&journal.accountId===user.value.id&&journal.draft)page.value='today'}
@@ -183,7 +186,11 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
 <template>
 <div v-if="!authReady" class="auth-screen"><CraftLoader label="正在推开厨房门…" /></div>
 <LoginView v-else-if="!user" @authenticated="authenticated"/>
-<div v-else class="layout" :class="{'has-selection':selected.length&&page!=='today'}">
+<div v-else class="layout" :class="{
+  'has-selection-bar': (hasSelection && !barClosed) || (managing && page === 'recipes'),
+  'has-selection-tab': hasSelection && barClosed,
+  'has-cooking-pill': showCookingPill,
+}">
   <aside class="sidebar">
     <a class="brand" href="#" @click.prevent="page='recipes'"><span class="brand-symbol"><KitchenArtwork /></span><span>掌勺计划<small>CHEF PLAN</small></span></a>
     <div class="mobile-profile"><span class="mobile-nickname">{{ nickname || user.username }}</span><button class="mobile-avatar" @click="openAccount" :aria-label="'账号管理：' + (nickname || user.username)" title="账号管理"><img v-if="avatarUrl" :src="avatarUrl" alt="" /><template v-else>{{ (nickname || user.username).slice(0, 1) }}</template></button></div>
@@ -197,7 +204,7 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
     <div class="content">
       <SpotlightTour v-if="showPageGuide" :key="page" :page="page" @dismiss="dismissPageGuide" @mute-all="mutePageGuides" />
       <div v-if="error&&!editor&&!importer" class="alert" role="alert">{{error}}<button @click="error=''">×</button></div>
-      <div :key="page" class="kitchen-page" :class="{ 'art-sample-page': page === 'recipes' || page === 'today' }">
+      <div :key="page" class="kitchen-page">
       <template v-if="page==='recipes'">
         <KitchenCommandHero
           :nickname="nickname || user.username" :level-title="journal.summary.level.title"
@@ -230,15 +237,17 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
       <template v-if="page==='shopping'"><section class="page-heading"><div><div class="eyebrow">A LITTLE PREPARATION</div><h1>采购清单<span class="title-dot">.</span></h1><p>把几道菜的材料，整理成一次从容的采购。</p></div><div class="heading-actions"><button v-if="buyList.length" class="secondary" data-tour="shopping-export" @click="exportList"><Download :size="17"/> 导出清单</button></div></section><section v-if="shopping.length" class="shopping-panel"><div class="shopping-heading"><strong>这次要买的材料</strong><span>{{completed}} / {{buyList.length}} 已备齐</span></div><div class="progress"><span :style="{width:(buyList.length?completed/buyList.length*100:0)+'%'}"></span></div><div v-for="(item,index) in buyList" :key="index" class="shopping-row" :data-tour="index === 0 ? 'shopping-items' : undefined" :class="{isdone:item.checked}"><input type="checkbox" v-model="item.checked" :disabled="shoppingSaving" @change="persist" :aria-label="'已备齐'+item.name"/><div><strong>{{item.name}}</strong><button class="text-button pantry-toggle" :disabled="shoppingSaving" @click="markHome(item,true)">家里已备足</button><details><summary>{{item.sources.length}} 份用料来源</summary><p v-for="s in item.sources">{{s.recipe}}：{{s.original}}</p></details><p v-if="item.pantryNote" class="pantry-note">{{item.pantryNote}}</p></div><input class="amount-input" v-model="item.amount" :disabled="shoppingSaving" @change="amountChanged(item)" @keydown.enter="$event.target.blur()" :aria-label="item.name+'用量'"/></div><p v-if="!buyList.length" class="empty">这次的材料冰箱里都有了，不用再买。</p><div v-if="pantryList.length" class="pantry-have"><strong>冰箱里已有，不计入清单</strong><div class="chip-row"><span v-for="item in pantryList" :key="item.name" class="pantry-chip">{{item.name}}<em v-if="item.amount">{{item.amount}}</em><button type="button" :disabled="shoppingSaving" :aria-label="'改为采购'+item.name" @click="markHome(item,false)">改为采购</button></span></div></div><p class="muted">用量可直接修改；不同计量类别和模糊用量分别保留。</p><div class="shopping-foot"><button v-if="!clearConfirm&&!cancelConfirm" class="primary" :disabled="shoppingSaving||completed!==buyList.length" @click="clearConfirm=true"><Check :size="16"/> 完成并清空清单</button><button v-if="!clearConfirm&&!cancelConfirm" class="primary" @click="cancelConfirm=true">取消采购</button><template v-if="clearConfirm"><span class="muted">确认清空？已买的记录会一起移除。</span><button class="primary" @click="finishShopping">确定清空</button><button class="text-button" @click="clearConfirm=false">再想想</button></template><template v-else-if="cancelConfirm"><span class="muted">确认取消这次采购？清单会被清空。</span><button class="primary" @click="cancelShopping">确定取消</button><button class="text-button" @click="cancelConfirm=false">再想想</button></template></div></section><div v-else class="empty-panel"><ShoppingBasket :size="54" stroke-width="1"/><h2>下一餐，从选几道菜开始</h2><p>在食谱卡片上点「＋」，再生成合并采购清单。</p><div class="empty-actions"><button class="primary" data-tip="从食谱库选几道菜" @click="page='recipes'">去选菜 <ArrowRight :size="16"/></button><button class="primary" data-tip="用手边食材找菜" @click="goPantry"><Refrigerator :size="16"/> 去冰箱看看能做什么</button></div></div></template>
       </div>
     </div>
-    <button v-if="journal.draft && page !== 'today'" type="button" class="live-cooking-pill" @click="openCooking()">
+    <button v-if="showCookingPill" type="button" class="live-cooking-pill" @click="openCooking()">
       <ChefEmblem :size="18" />
       <span>正在掌勺：{{ draftDishName }} · 回到灶台</span>
     </button>
   </main>
   <div v-if="managing&&page==='recipes'" class="selection-bar"><span><strong>{{picked.length}}</strong> 道食谱已选</span><template v-if="!deleteConfirm"><button class="text-button" @click="exitManage">取消</button><button class="danger-button" :disabled="!picked.length||busy" @click="deleteConfirm=true">删除所选</button></template><template v-else><span>确认删除？删除后无法恢复。</span><button class="danger-button" :disabled="busy" @click="removePicked">确定删除</button><button class="text-button" @click="deleteConfirm=false">再想想</button></template></div>
-  <Transition name="tab-pop"><button v-if="page!=='today'&&selected.length&&barClosed&&!managing" class="bar-tab" @click="barClosed=false" :aria-label="`展开已选菜单，${selected.length} 道`"><ShoppingBasket :size="18"/><span>{{selected.length}}</span></button></Transition>
-  <Transition name="fade-up"><div v-if="page!=='today'&&selected.length&&!barClosed&&!managing&&showMenu" class="selection-preview"><div class="preview-head"><strong>已选 {{selected.length}} 道</strong><div class="preview-head-actions"><button class="text-button danger-text" @click="clearSelected">清空</button><button class="text-button" @click="showMenu=false">关闭</button></div></div><div class="chip-row"><span v-for="r in selectedRecipes" :key="r.id" class="pantry-chip">{{r.name}}<button type="button" @click="removeSelected(r.id)" :aria-label="'移除'+r.name">×</button></span></div></div></Transition>
-  <Transition name="bar-collapse"><div v-if="page!=='today'&&selected.length&&!barClosed&&!managing" class="selection-bar"><span><strong>{{selected.length}}</strong> 道菜已选好</span><button class="text-button" @click="showMenu=!showMenu">{{showMenu?'隐藏':'查看'}}</button><button class="text-button" @click="closeBar">收起</button><button class="primary" :disabled="busy" @click="openMenu">确认菜单 <ArrowRight :size="16"/></button><button class="primary" :disabled="cookingBusy" @click="beginCooking(selected)">去做饭 <ChefHat :size="16"/></button></div></Transition>
+  <template v-if="selectionPage">
+    <Transition name="tab-pop"><button v-if="hasSelection && barClosed" class="bar-tab" @click="barClosed=false" :aria-label="`展开已选菜单，${selected.length} 道`"><ShoppingBasket :size="18"/><span>{{selected.length}}</span></button></Transition>
+    <Transition name="fade-up"><div v-if="hasSelection && !barClosed && showMenu" class="selection-preview"><div class="preview-head"><strong>已选 {{selected.length}} 道</strong><div class="preview-head-actions"><button class="text-button danger-text" @click="clearSelected">清空</button><button class="text-button" @click="showMenu=false">关闭</button></div></div><div class="chip-row"><span v-for="r in selectedRecipes" :key="r.id" class="pantry-chip">{{r.name}}<button type="button" @click="removeSelected(r.id)" :aria-label="'移除'+r.name">×</button></span></div></div></Transition>
+    <Transition name="bar-collapse"><div v-if="hasSelection && !barClosed" class="selection-bar"><span><strong>{{selected.length}}</strong> 道菜已选好</span><button class="text-button" @click="showMenu=!showMenu">{{showMenu?'隐藏':'查看'}}</button><button class="text-button" @click="closeBar">收起</button><button class="primary" :disabled="busy" @click="openMenu">确认菜单 <ArrowRight :size="16"/></button><button class="primary" :disabled="cookingBusy" @click="beginCooking(selected)">去做饭 <ChefHat :size="16"/></button></div></Transition>
+  </template>
   <div v-if="notice" class="toast" role="status"><Check :size="17"/>{{notice}}</div>
   <div v-if="toast.message" class="toast app-toast" role="status"><Check :size="17"/>{{toast.message}}</div>
   <div v-if="importer" class="overlay" @click.self="!busy&&(importer=false)"><section class="modal import-modal"><button class="close" @click="importer=false" :disabled="busy" aria-label="关闭"><X/></button><span class="modal-icon"><Link :size="27"/></span><div class="eyebrow">SAVE YOUR NEXT FAVORITE</div><h2>留住一道好味道</h2><form @submit.prevent="importLink"><label>链接或分享文案<textarea v-model="url" required rows="2" placeholder="粘贴豆果菜谱链接、小红书完整分享链接或 xhslink.com 短链"/></label><button class="primary wide" :disabled="busy||!url.trim()">{{busy?'正在读取页面并提取…':'提取食谱'}} <ArrowRight :size="17"/></button></form><form class="import-search" @submit.prevent="searchImport"><label>按菜名在豆果搜索<textarea v-model="keyword" required maxlength="30" rows="2" placeholder="例如：番茄炒蛋"/></label><button class="primary wide" :disabled="busy||!keyword.trim()">{{busy?'正在搜索并提取…':'搜索豆果'}} <Search :size="17"/></button></form><form class="import-ai" @submit.prevent="aiGenerate"><label>让 AI 写一道菜<small>描述口味、人数或手边食材，AI 生成草稿后仍需你核对</small><textarea v-model="aiPrompt" required maxlength="120" rows="2" placeholder="例如：30 分钟能做完的两人份下饭菜"/></label><button class="primary wide" :disabled="busy||!aiPrompt.trim()">{{busy?'AI 正在写…':'AI 生成食谱'}} <Sparkles :size="17"/></button></form><div v-if="error" class="alert">{{error}}</div><button class="text-button" @click="importer=false;edit()">也可以手动录入一道菜 <Pencil :size="14"/></button></section></div>
@@ -417,8 +426,6 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
 .bar-collapse-enter-from,.bar-collapse-leave-to{opacity:0;transform:translateX(-50%) translateY(12px) scale(.94)}
 .fade-up-enter-active,.fade-up-leave-active{transition:opacity .16s ease,transform .16s ease}
 .fade-up-enter-from,.fade-up-leave-to{opacity:0;transform:translateX(-50%) translateY(8px)}
-@media(max-width:1150px){.bar-tab{left:224px}.selection-preview{left:calc(50% + 100px)}}
-@media(max-width:650px){.bar-tab{left:18px;bottom:18px}}
 .recipe-card.picked{outline:2px solid var(--green);outline-offset:-2px}
 .selection-bar .danger-button{background:#8c3f34;color:#fff;border:none;border-radius:999px;padding:10px 18px;font-size:13px;font-weight:600;cursor:pointer}
 .selection-bar .danger-button:disabled{opacity:.45;cursor:not-allowed}

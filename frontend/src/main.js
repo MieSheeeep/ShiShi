@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
+import './kitchen-journal.css'
 import App from './App.vue'
 import './style.css'
 import './mobile-navigation.css'
@@ -11,5 +12,6 @@ import './theme.css'
 import './onboarding.css'
 import './craft-motion.css'
 import './kitchen-artwork.css'
+import './responsive-foundation.css'
 
 createApp(App).mount('#app')

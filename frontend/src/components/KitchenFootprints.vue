@@ -8,7 +8,6 @@ import { notify } from '../toast'
 import CookingRecordDetail from './CookingRecordDetail.vue'
 import KeepsakeHero from './KeepsakeHero.vue'
 import { formatStampDate } from '../keepsakeNarrative.js'
-import '../kitchen-journal.css'
 
 const props = defineProps({ journal: { type: Object, required: true }, recipes: { type: Array, default: () => [] } })
 const emit = defineEmits(['browse', 'cook', 'manual'])
