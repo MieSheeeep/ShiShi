@@ -7,6 +7,24 @@ const session = (id=1) => ({id,version:1,state:'in_progress',cooked_on:'2026-11-
 const deferred = () => {let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}}
 function transport(){const versions=[];return {versions,request:async(path,method,body)=>{if(method==='PATCH'){versions.push(body.version);return {...session(),...body,version:body.version+1}}if(path.endsWith('/complete'))return {...session(),state:'completed',version:9};if(path==='/cooking-summary')return {meals:1,repertoire:[]};if(method==='POST')return session();if(path==='/cooking-sessions/1')return session();return {items:[],total:0,page:1}}}}
 
+test('a kitchen quest can start without crypto.randomUUID on HTTP', async (context) => {
+  Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true })
+  context.after(() => { delete crypto.randomUUID })
+  const { request } = transport()
+  const starts = []
+  const journal = createJournal(async (path, method, body) => {
+    if (path === '/cooking-sessions' && method === 'POST') starts.push(body)
+    return request(path, method, body)
+  })
+  await journal.loadAccount(1)
+
+  const input = { quest_stage: 's-1' }
+  assert.equal((await journal.start(input)).id, 1)
+  assert.equal(starts.length, 1)
+  assert.equal(starts[0].quest_stage, input.quest_stage)
+  assert.match(starts[0].client_id, /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/)
+})
+
 test('only actual attempts count and reference cover never becomes a personal photo',()=>{const r={...session(),dishes:[dish('success'),dish('practice'),dish('skipped')]};assert.equal(effectiveDishes(r).length,2);assert.equal(recordPhoto(r),'');assert.equal(recordPhoto({...r,dishes:[{...dish(),photos:['/api/media/mine.jpg']}]}),'/api/media/mine.jpg')})
 test('month grouping and same-dish history use actual dates and opaque identity',()=>{const records=[{...session(1),state:'completed'},{...session(2),state:'completed',cooked_on:'2026-10-01',dishes:[dish('practice')]},{...session(3),state:'completed',dishes:[dish('success','another')]}];assert.deepEqual(groupMonths(records).map(g=>g.month),['2026-11','2026-10']);assert.deepEqual(sameDishAttempts(records,'opaque:no-parsing').map(r=>r.id),[2,1])})
 test('queued patches use latest version without overwriting newer input',async()=>{const t=transport(),j=createJournal(t.request);await j.loadAccount(1);await j.start({manual_name:'汤'});const a=j.patch({note:'先'}),b=j.patch({note:'后'});await Promise.all([a,b]);assert.deepEqual(t.versions,[1,2]);assert.equal(j.draft.note,'后');assert.equal(j.draft.version,3)})
