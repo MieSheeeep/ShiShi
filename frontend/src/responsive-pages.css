@@ -717,6 +717,7 @@ html:has(.claude-settings-modal[open]) { overflow: hidden; }
 .settings-content {
   min-width: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   padding: 25px 32px 32px;
   overflow-wrap: anywhere;
@@ -823,7 +824,7 @@ html:has(.claude-settings-modal[open]) { overflow: hidden; }
   cursor: pointer;
 }
 
-.settings-content button:not(:disabled):hover { background: #f1efe8; }
+.settings-content button:not(:disabled):where(:not(.settings-switch)):hover { background: #f1efe8; }
 .settings-content button:disabled { opacity: .55; cursor: not-allowed; }
 .settings-content button.settings-primary,
 .claude-settings-modal .xhs-login button.primary {
@@ -836,6 +837,39 @@ html:has(.claude-settings-modal[open]) { overflow: hidden; }
 .claude-settings-modal .xhs-login button.primary:not(:disabled):hover { background: #514b40; }
 
 .settings-content button[aria-pressed="true"] { border-color: #bcb5a4; background: #eceae2; }
+
+.settings-content button.settings-switch {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  flex: none;
+  background: #d4d0c7;
+  transition: background-color 160ms ease;
+}
+
+.settings-content button.settings-switch[aria-checked="true"] { background: #1f3d31; }
+
+.settings-switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 160ms ease;
+}
+
+.settings-switch[aria-checked="true"] .settings-switch-thumb { transform: translateX(20px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-content button.settings-switch,
+  .settings-switch-thumb { transition: none; }
+}
 
 .settings-content .settings-danger {
   margin-top: 2px;

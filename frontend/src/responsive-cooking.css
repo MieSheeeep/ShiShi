@@ -308,11 +308,48 @@
   min-width: 0;
 }
 
+.kj-card.kj-stove-idle {
+  display: grid;
+  gap: 18px;
+  padding: clamp(18px, 3vw, 32px);
+}
+
+.kj-stove-idle h2 {
+  margin: 0 0 6px;
+}
+
+.kj-stove-idle p {
+  margin: 0;
+}
+
+.kj-stove-idle :is(button, input) {
+  min-height: 44px;
+}
+
+.kj-stove-resume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.kj-stove-links {
+  margin-top: 0;
+}
+
 @media (max-width: 639px) {
   .kj-rank-stats {
     grid-template-columns: 1fr;
   }
   .kj-continue-actions > button {
+    width: 100%;
+  }
+  .kj-stove-links > button,
+  .kj-stove-resume > button {
     width: 100%;
   }
 }

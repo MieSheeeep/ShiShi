@@ -28,7 +28,7 @@ import { buildRecipeHistoryBadges } from './homeRecipeBadges'
 import { setAtHome, editAmount } from './shoppingState'
 import { notify, toast } from './toast'
 import { Leaf, Refrigerator, ShoppingBasket, Plus, Search, ArrowUpRight, Clock3, X, Check, Link, Pencil, Trash2, ArrowRight, ChefHat, Flame, Download, Sparkles, House, NotebookPen, Settings, Trophy, Compass, LogOut, ChevronsUpDown, PanelLeftClose, PanelLeftOpen, CalendarDays } from 'lucide-vue-next'
-const VALID_PAGES = ['recipes', 'pantry', 'today', 'records', 'menu', 'shopping', 'meal-plan']
+const VALID_PAGES = ['recipes', 'pantry', 'stove', 'today', 'records', 'menu', 'shopping', 'meal-plan']
 function readHashPage() {
   const raw = (typeof window !== 'undefined' ? window.location.hash : '').replace(/^#\/?/, '')
   return VALID_PAGES.includes(raw) ? raw : 'recipes'
@@ -46,12 +46,20 @@ function collapseSidebarFromBrand() {
   topbarSidebarToggle.value?.focus()
 }
 function syncFromHash() {
+  const raw = (typeof window !== 'undefined' ? window.location.hash : '').replace(/^#\/?/, '')
+  if (!user.value) {
+    if (authReady.value && raw !== 'login' && raw !== 'register') {
+      window.history.replaceState(window.history.state, '', '#/login')
+    }
+    return
+  }
   const target = readHashPage()
   const canonicalHash = `#/${target}`
   if (window.location.hash !== canonicalHash) window.history.replaceState(window.history.state, '', canonicalHash)
   if (page.value !== target) navigate(target)
 }
 watch(page, value => {
+  if (!user.value) return
   const nextHash = `#/${value}`
   if (window.location.hash !== nextHash) window.location.hash = nextHash
 }, { flush: 'sync' })
@@ -103,7 +111,7 @@ async function completeWelcome(data){
 function dismissPageGuide(){syncOnboarding(markPageSeen(onboarding.value,page.value))}
 function mutePageGuides(){syncOnboarding(muteAllGuides(onboarding.value))}
 function replayOnboarding(){if(!user.value)return;accountPopoverOpen.value=false;onboarding.value=resetOnboarding(user.value.id);accountOpen.value=false;welcomeOpen.value=true}
-const DEFAULT_NAV_PREFS = { pantry: true, 'meal-plan': true, today: true, records: true, dailyFeature: true }
+const DEFAULT_NAV_PREFS = { pantry: true, 'meal-plan': true, stove: true, today: true, records: true, dailyFeature: true }
 function loadNavPrefs() {
   try {
     const saved = JSON.parse(localStorage.getItem('shishi-nav-prefs') || 'null')
@@ -128,21 +136,22 @@ const nav=computed(()=>[
   ['recipes','首页',House,'首页'],
   ...(navPrefs.value.pantry ? [['pantry','按食材搜菜',Refrigerator,'搜菜']] : []),
   ...(navPrefs.value['meal-plan'] ? [['meal-plan','饮食计划',CalendarDays,'计划']] : []),
+  ...(navPrefs.value.stove ? [['stove','灶台',ChefHat,'灶台']] : []),
   ...(navPrefs.value.today ? [['today','厨房闯关',Flame,'闯关']] : []),
   ...(navPrefs.value.records ? [['records','下厨记录',NotebookPen,'记录']] : []),
 ])
-const pageLabel=computed(()=>({'meal-plan':'每周饮食计划',menu:'本次菜单',shopping:'采购清单'})[page.value]||nav.value.find(n=>n[0]===page.value)?.[1])
+const pageLabel=computed(()=>({'meal-plan':'每周饮食计划',stove:'灶台',menu:'本次菜单',shopping:'采购清单'})[page.value]||nav.value.find(n=>n[0]===page.value)?.[1])
 const selectionPage = computed(() => page.value === 'recipes' || page.value === 'pantry')
 const hasSelection = computed(() => selectionPage.value && selected.value.length > 0 && !managing.value)
-const showCookingPill = computed(() => journal.draft && page.value !== 'today' && page.value !== 'recipes')
+const showCookingPill = computed(() => journal.draft && page.value !== 'stove' && page.value !== 'recipes')
 watch(page,(value)=>{window.scrollTo({top:0});if(value==='records')journal.loadRecords({page:1,state:'completed',month:'',dish_key:''}).catch(()=>{})})
 function navigate(value){page.value=value;error.value='';if(value==='pantry')pantryStart.value='inventory'}
-function openCooking(){if(user.value&&journal.accountId===user.value.id&&journal.draft)page.value='today'}
+function openCooking(){if(user.value&&journal.accountId===user.value.id&&journal.draft)page.value='stove'}
 async function beginCooking(ids){
   if(cookingBusy.value||!user.value)return
   const account=user.value.id
   journalStarting.value=true
-  try{const session=await journal.start({recipe_ids:[...ids]});if(session&&user.value?.id===account&&journal.accountId===account){page.value='today';detail.value=null}}
+  try{const session=await journal.start({recipe_ids:[...ids]});if(session&&user.value?.id===account&&journal.accountId===account){page.value='stove';detail.value=null}}
   catch(e){if(user.value?.id===account)error.value=e.message}
   finally{if(user.value?.id===account)journalStarting.value=false}
 }
@@ -173,10 +182,13 @@ async function authenticated(data){
   onboarding.value=loadOnboarding(user.value.id)
   newAccount.value=Boolean(data.isNewUser)
   welcomeOpen.value=newAccount.value&&!onboarding.value.welcomeDone
+  const target = VALID_PAGES.includes(page.value) ? page.value : 'recipes'
+  page.value = target
+  if (window.location.hash !== `#/${target}`) window.history.replaceState(window.history.state, '', `#/${target}`)
   await start()
 }
-async function boot(){if(!getToken()){authReady.value=true;return}try{user.value=await api('/auth/me')}catch{clearToken()}authReady.value=true;if(user.value){onboarding.value=loadOnboarding(user.value.id);await start()}}
-async function signOut(){accountPopoverOpen.value=false;try{await api('/auth/logout','POST')}catch{}clearToken();leave()}
+async function boot(){if(!getToken()){authReady.value=true;syncFromHash();return}try{user.value=await api('/auth/me')}catch{clearToken()}authReady.value=true;if(user.value){onboarding.value=loadOnboarding(user.value.id);syncFromHash();await start()}else{syncFromHash()}}
+async function signOut(){accountPopoverOpen.value=false;try{await api('/auth/logout','POST')}catch{}clearToken();leave();if(window.location.hash!=='#/login')window.history.replaceState(window.history.state,'','#/login')}
 onUnauthorized(leave)
 onMounted(boot)
 onMounted(() => {
@@ -469,7 +481,8 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
       </template>
       <FridgeManager v-if="page==='pantry'" :recipes="recipes" :selected="selected" :initial-view="pantryStart" @change="inventoryChanged" @detail="detail=$event" @select="toggle" @cook="beginCooking([$event])" @generated="setEditor($event);importMeta=null" @open-ai-settings="openAiSettings"/>
       <MealPlan v-if="page==='meal-plan'" @goto-recipes="page='recipes'" @goto-shopping="page='shopping'"/>
-      <CookingWorkspace v-if="page==='today'" :journal="journal" :recipes="recipes" :pantry-count="have.length+staples.length" @browse="page='recipes'" @pantry="goPantry" @records="page='records'" @start-recipe="beginCooking([$event])"/>
+      <CookingWorkspace v-if="page==='stove'" mode="stove" :journal="journal" :recipes="recipes" :pantry-count="have.length+staples.length" @browse="page='recipes'" @pantry="goPantry" @records="page='records'" @quest="page='today'" @start-recipe="beginCooking([$event])"/>
+      <CookingWorkspace v-if="page==='today'" mode="quest" :journal="journal" :recipes="recipes" :pantry-count="have.length+staples.length" @browse="page='recipes'" @pantry="goPantry" @records="page='records'" @enter-stove="page='stove'" @start-recipe="beginCooking([$event])"/>
       <KitchenFootprints v-if="page==='records'" :journal="journal" :recipes="recipes" @browse="page='recipes'" @cook="openCooking"/>
       <div v-if="page==='menu'||page==='shopping'" class="shopping-flow-nav" aria-label="菜单与采购"><button :class="{chosen:page==='menu'}" @click="openMenu">本次菜单（{{selected.length}}）</button><button :class="{chosen:page==='shopping'}" @click="page='shopping'">采购清单</button></div>
       <MenuReview v-if="page==='menu'" :recipes="selectedRecipes" :busy="busy" :has-list="shopping.length>0" @remove="removeSelected" @browse="page='recipes'" @match="goPantry" @generate="generate" @detail="detail=$event" @shopping="page='shopping'"/>

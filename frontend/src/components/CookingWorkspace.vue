@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue'
-import { Camera, Check, Flame, ArrowRight, Trophy, RotateCcw, Sparkles, Plus, Shuffle, ChevronLeft, ChevronRight, List, Layers, UtensilsCrossed, Lock, Star, BookOpen, X, Clock, Award, ChevronDown } from 'lucide-vue-next'
+import { Camera, Check, Flame, ArrowRight, Trophy, RotateCcw, Sparkles, Plus, Shuffle, ChevronLeft, ChevronRight, List, Layers, UtensilsCrossed, Lock, Star, BookOpen, X, Clock, Award, ChevronDown, Refrigerator } from 'lucide-vue-next'
 import { effectiveDishes, recordPhoto, previousAttempt, buildChapterMap, pickBlindBox, buildCelebration } from '../cookingJournal.js'
 import { MEAL_SLOTS } from '../mealSlots.js'
 import { buildQuestView, allStages, stageById, stageForDish, starGoalsForDish, noteLength, starPips, rankTiers, rankLine, questAwards, hasAwards, cheerFor, formatElapsed, blindBoxOptions, elapsedSince, movePhotoToCover, parseStepDuration, RANK_RULE, QUEST_STAR_RULES, RANK_TIERS } from '../kitchenQuest.js'
@@ -8,11 +8,12 @@ import CookingRecordDetail from './CookingRecordDetail.vue'
 import KitchenArtwork from './KitchenArtwork.vue'
 
 const props = defineProps({
+  mode: { type: String, default: 'quest' },
   journal: { type: Object, required: true },
   recipes: { type: Array, default: () => [] },
   pantryCount: { type: Number, default: 0 }
 })
-const emit = defineEmits(['browse', 'pantry', 'recorded', 'records', 'start-recipe'])
+const emit = defineEmits(['browse', 'pantry', 'recorded', 'records', 'start-recipe', 'quest', 'enter-stove'])
 
 const manual = ref('')
 const questScreen = ref('hub')
@@ -52,6 +53,9 @@ let stepTimer = null
 let countdownTimer = null
 
 const draft = computed(() => props.journal.draft)
+const resumableDraft = computed(() => draft.value || props.journal.drafts[0])
+const otherDrafts = computed(() => props.journal.drafts.filter(item => item.id !== resumableDraft.value?.id))
+const draftDishNames = session => session.dishes.map(dish => dish.snapshot.name).join('、')
 const done = computed(() => props.journal.lastCompleted)
 const priorNotes = ref({})
 let historyGeneration = 0
@@ -184,7 +188,7 @@ watch(overlays, list => {
   }
 }, { flush: 'post' })
 
-watch(() => [props.journal.accountId, draft.value?.id], async () => {
+watch(() => [props.journal.accountId, props.mode === 'stove' ? draft.value?.id : null], async () => {
   const generation = ++historyGeneration
   const account = props.journal.accountId
   const session = draft.value
@@ -197,7 +201,7 @@ watch(() => [props.journal.accountId, draft.value?.id], async () => {
   finishing.value = false
   blindIndex.value = 0
   briefing.value = null
-  if (!session) return
+  if (props.mode !== 'stove' || !session) return
   await Promise.all(session.dishes.map(async dish => {
     try {
       const records = await props.journal.history(dish.dish_key)
@@ -213,7 +217,7 @@ watch(activeDishIdx, () => {
   artworkCue.value = ''
 })
 watch([activeDishIdx, activeStepIdx, finishing], () => { stopCountdown() })
-watch(() => draft.value?.id, id => {
+watch(() => props.mode === 'stove' ? draft.value?.id : null, id => {
   clearInterval(timer)
   timer = null
   elapsed.value = id ? elapsedSince(draft.value?.started_at) : 0
@@ -235,6 +239,23 @@ const attempt = async action => {
   localError.value = ''
   try { return await action() } catch (e) { localError.value = e.message }
 }
+async function startSession(input) {
+  const session = await attempt(() => props.journal.start(input))
+  if (session && props.mode === 'quest') emit('enter-stove')
+  return session
+}
+
+async function startManual() {
+  const name = manual.value.trim()
+  if (!name || props.journal.finalizing) return
+  if (await startSession({ manual_name: name })) manual.value = ''
+}
+
+async function resumeCooking(id) {
+  if (draft.value?.id !== id) await attempt(() => props.journal.resume(id))
+  if (draft.value?.id === id && props.mode === 'quest') emit('enter-stove')
+}
+
 function patch(value) { return attempt(() => props.journal.patch(value)) }
 function dishPatch(dish, value) { return patch({ dishes: [{ id: dish.id, ...value }] }) }
 function toggleIngredient(dish, ingredientId, checked) {
@@ -418,21 +439,15 @@ async function startBriefing() {
   const stage = briefing.value
   if (!stage) return
   briefing.value = null
-  awardResult.value = null
-  questBefore.value = null
   if (questView.value.server && stage.id?.startsWith('s-')) {
-    await attempt(() => props.journal.start({ quest_stage: stage.id }))
+    await startSession({ quest_stage: stage.id })
     return
   }
   if (stage.recipeId) {
     emit('start-recipe', stage.recipeId)
     return
   }
-  if (stage.dishKey) {
-    await attempt(() => props.journal.start({ manual_name: stage.name, dish_key: stage.dishKey }))
-    return
-  }
-  await attempt(() => props.journal.start({ manual_name: stage.name }))
+  await startSession({ manual_name: stage.name, ...(stage.dishKey ? { dish_key: stage.dishKey } : {}) })
 }
 
 async function viewStageRecord(stage) {
@@ -449,28 +464,24 @@ function rollBlindBox() {
   blindBox.value = pickBlindBox(props.recipes, props.journal.summary, Math.random())
 }
 
-function dismissDone() {
-  props.journal.lastCompleted = null
-  awardResult.value = null
-  questBefore.value = null
-}
-
 const stageGoals = dish => starGoalsForDish(dish)
 
 </script>
 
 <template>
   <section class="kj kj-workspace">
-    <!-- Compact Header when idle -->
-    <header v-if="!draft" class="kj-compact-head">
+    <header v-if="mode === 'stove'" class="kj-compact-head">
+      <h1>灶台<span class="title-dot">。</span></h1>
+    </header>
+    <header v-else class="kj-compact-head">
       <div class="kj-head-left">
-        <button v-if="questScreen === 'map' && !done" type="button" class="kj-soft-btn kj-back-btn" @click="questScreen = 'hub'">
+        <button v-if="questScreen === 'map'" type="button" class="kj-soft-btn kj-back-btn" @click="questScreen = 'hub'">
           <ChevronLeft :size="15" /> 返回闯关主页
         </button>
-        <h1>{{ questScreen === 'map' && !done ? '全部闯关地图' : '厨房闯关' }}<span class="title-dot">。</span></h1>
+        <h1>{{ questScreen === 'map' ? '全部闯关地图' : '厨房闯关' }}<span class="title-dot">。</span></h1>
       </div>
       <div class="kj-head-badges">
-        <button v-if="questScreen === 'hub' && !done" type="button" class="kj-soft-btn" @click="questScreen = 'map'">
+        <button v-if="questScreen === 'hub'" type="button" class="kj-soft-btn" @click="questScreen = 'map'">
           <Layers :size="14" /> 全部关卡 ({{ totals.cleared }}/{{ totals.stages }})
         </button>
         <button v-if="rank" type="button" class="kj-rank-chip" aria-label="打开段位规则" @click="showRules = true">
@@ -479,8 +490,7 @@ const stageGoals = dish => starGoalsForDish(dish)
       </div>
     </header>
 
-    <!-- Grand Rank Showcase (Hub & Celebration view only) -->
-    <section v-if="!draft && rank && (questScreen === 'hub' || done)" class="kj-card kj-rank-hero" data-tour="quest-rank" aria-label="段位赛进度">
+    <section v-if="mode === 'quest' && rank && questScreen === 'hub'" class="kj-card kj-rank-hero" data-tour="quest-rank" aria-label="段位赛进度">
       <div class="kj-rank-hero-badge">
         <span class="kj-rank-season-pill">{{ rank.season }} · S1 排位</span>
         <div class="kj-rank-crest">
@@ -543,7 +553,7 @@ const stageGoals = dish => starGoalsForDish(dish)
     </div>
 
     <!-- Celebration Poster Card -->
-    <article v-if="!draft && done && celebration" :class="['kj-card', 'kj-celebrate', { 'has-photo': !!recordPhoto(done) }]" aria-live="polite">
+    <article v-if="mode === 'stove' && !draft && done && celebration" :class="['kj-card', 'kj-celebrate', { 'has-photo': !!recordPhoto(done) }]" aria-live="polite">
       <div class="kj-celebrate-main">
         <div class="kj-celebrate-top">
           <span class="kj-seal">{{ celebration.badge }}<small>{{ done.cooked_on }}</small></span>
@@ -583,7 +593,8 @@ const stageGoals = dish => starGoalsForDish(dish)
         </div>
         <div class="kj-actions">
           <button class="kj-primary" @click="emit('records')">去看下厨记录 <ArrowRight :size="15" /></button>
-          <button @click="dismissDone">继续闯关</button>
+          <button @click="emit('quest')">去厨房闯关</button>
+          <button @click="emit('browse')">再选一道菜</button>
         </div>
       </div>
       <div v-if="recordPhoto(done)" class="kj-celebrate-media">
@@ -592,26 +603,26 @@ const stageGoals = dish => starGoalsForDish(dish)
     </article>
 
     <!-- Idle: Separated Hub vs Full Chapter Map -->
-    <template v-else-if="!draft">
+    <template v-else-if="mode === 'quest'">
       <!-- HUB VIEW: Continue Quest Spotlight + Blind Box + Manual Log -->
       <template v-if="questScreen === 'hub'">
         <!-- Continue Quest Card (Active Draft OR Next Stage Details) -->
-        <section v-if="journal.drafts.length" class="kj-card kj-continue-card is-resuming" data-tour="quest-stage">
+        <section v-if="resumableDraft" class="kj-card kj-continue-card is-resuming" data-tour="quest-stage">
           <div class="kj-continue-copy">
             <span class="kj-tag">灶台进行中 · 未收尾</span>
-            <h2>{{ journal.drafts[0].dishes.map(d => d.snapshot.name).join('、') }}</h2>
+            <h2>{{ draftDishNames(resumableDraft) }}</h2>
             <p class="kj-muted">灶台上还有正在做的一餐，回到步骤即可继续打卡、拍成品照并盖章封存。</p>
             <div class="kj-continue-actions">
-              <button type="button" class="kj-primary" data-tour="quest-start" @click="attempt(() => journal.resume(journal.drafts[0].id))">
-                <RotateCcw :size="15" /> 回到灶台继续
+              <button type="button" class="kj-primary" data-tour="quest-start" :disabled="journal.finalizing" @click="resumeCooking(resumableDraft.id)">
+                <RotateCcw :size="15" /> 前往灶台继续
               </button>
               <button type="button" class="kj-soft-btn" @click="questScreen = 'map'">
                 查看全部关卡地图 ({{ totals.cleared }}/{{ totals.stages }}) <ArrowRight :size="15" />
               </button>
             </div>
-            <div v-if="journal.drafts.length > 1" class="kj-resume-list">
-              <button v-for="item in journal.drafts.slice(1)" :key="item.id" type="button" class="kj-soft-btn" @click="attempt(() => journal.resume(item.id))">
-                <RotateCcw :size="13" /> 继续：{{ item.dishes.map(d => d.snapshot.name).join('、') }}
+            <div v-if="otherDrafts.length" class="kj-resume-list">
+              <button v-for="item in otherDrafts" :key="item.id" type="button" class="kj-soft-btn" :disabled="journal.finalizing" @click="resumeCooking(item.id)">
+                <RotateCcw :size="13" /> 继续：{{ draftDishNames(item) }}
               </button>
             </div>
           </div>
@@ -677,7 +688,7 @@ const stageGoals = dish => starGoalsForDish(dish)
               <h2>做了其他家常菜？</h2>
               <p class="kj-muted">不限内置关卡，输入菜名即可补记一餐并累积厨龄与勇气积分。</p>
             </div>
-            <form class="kj-quick-manual-inline" @submit.prevent="attempt(() => journal.start({ manual_name: manual.trim() }))">
+            <form class="kj-quick-manual-inline" @submit.prevent="startManual">
               <input id="workspace-manual" v-model="manual" maxlength="80" required placeholder="输入菜名直接补记一餐" aria-label="补记一道做过的菜" />
               <button class="kj-primary" :disabled="!manual.trim() || journal.finalizing"><Plus :size="15" /> 补记</button>
             </form>
@@ -735,6 +746,31 @@ const stageGoals = dish => starGoalsForDish(dish)
     </template>
 
     <!-- Active Cooking Flow: Card Stepper or List View + Process Photos + Finish -->
+    <section v-else-if="!draft" class="kj-card kj-stove-idle">
+      <div v-if="resumableDraft" class="kj-stove-resume">
+        <div>
+          <h2>还有一餐未收尾</h2>
+          <p class="kj-muted">{{ draftDishNames(resumableDraft) }}</p>
+        </div>
+        <button type="button" class="kj-primary" :disabled="journal.finalizing" @click="resumeCooking(resumableDraft.id)">
+          <RotateCcw :size="16" /> 继续做这餐
+        </button>
+      </div>
+      <div>
+        <h2>今天做什么？</h2>
+        <p class="kj-muted">输入菜名，直接开火或补记做过的菜。</p>
+      </div>
+      <form class="kj-quick-manual-inline" @submit.prevent="startManual">
+        <input v-model="manual" maxlength="80" required placeholder="例如：番茄炒蛋" aria-label="菜名" />
+        <button type="submit" class="kj-primary" :disabled="!manual.trim() || journal.finalizing"><Flame :size="16" /> 开火 / 补记</button>
+      </form>
+      <div class="kj-actions kj-stove-links">
+        <button type="button" class="kj-soft-btn" @click="emit('browse')"><BookOpen :size="16" /> 从食谱库选菜开火</button>
+        <button type="button" class="kj-soft-btn" @click="emit('quest')"><Trophy :size="16" /> 去厨房闯关挑一关</button>
+        <button type="button" class="kj-soft-btn" @click="emit('pantry')"><Refrigerator :size="16" /> 按冰箱食材找菜</button>
+      </div>
+    </section>
+
     <fieldset v-else class="kj-finalizing-fields kj-cook-flow" :disabled="journal.finalizing" :aria-busy="journal.finalizing">
       <section class="craft-cook-rhythm" aria-label="做饭节奏">
         <KitchenArtwork :key="artworkCueKey" class="kj-heat-art" scene="pot" :state="heatState" :cue="artworkCue" @animationend="finishArtworkCue" />
