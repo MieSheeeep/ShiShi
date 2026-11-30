@@ -294,7 +294,7 @@ async function save(value) {
     celebrateRecipe()
     if (wasQueued && extractedQueue.value.length) {
       openExtractedDraft()
-      flash('?????????' + (editor.value.name || '????') + '?')
+      flash('已保存，继续核对下一道「' + (editor.value.name || '未命名') + '」')
     } else if (wasDaily) {
       navigate('recipes')
       query.value = ''
@@ -303,9 +303,9 @@ async function save(value) {
       const index = recipes.value.findIndex(item => item.id === saved.id)
       listPage.value = index < 0 ? 1 : Math.floor(index / PAGE_SIZE) + 1
       await focusSavedRecipe(saved.id)
-      flash('???????')
+      flash('已收藏到我的食谱库')
     } else {
-      flash('????????')
+      flash('已保存到我的食谱库')
     }
   } catch (e) {
     if (user.value === account) error.value = e.message

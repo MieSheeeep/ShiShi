@@ -14,10 +14,15 @@ def new_id(): return uuid4().hex
 LOCAL_IMAGE = re.compile(r'/api/(?:media/[a-f0-9]{64}|demo/[a-z0-9-]+)\.(?:jpg|png|webp|gif)')
 
 def local_images(urls):
+    root = Path(__file__).resolve().parents[1]
     def allowed(url):
         if LOCAL_IMAGE.fullmatch(url):return True
         editorial=re.fullmatch(r'/editorial/([a-z0-9-]+\.(?:png|webp|jpg))',url)
-        return bool(editorial and (Path(__file__).resolve().parents[1]/'frontend'/'public'/'editorial'/editorial[1]).is_file())
+        if not editorial:return False
+        return any((base / editorial[1]).is_file() for base in (
+            root / 'frontend' / 'public' / 'editorial',
+            root / '_runtime' / 'frontend-dist' / 'editorial',
+        ))
     if len(urls)>48 or any(not allowed(u) for u in urls):
         raise ValueError('图片必须是掌勺计划已保存的本地图片')
     return urls

@@ -110,6 +110,15 @@ const ROTATION_EDITIONS=[
 
 export const allCuratedEditions=rows=>[...rows,...ROTATION_EDITIONS]
 
+function shiftDate(isoDate, deltaDays) {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  const shifted = new Date(Date.UTC(year, month - 1, day + deltaDays))
+  const y = shifted.getUTCFullYear()
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, '0')
+  const d = String(shifted.getUTCDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
 export function dailyEditionFor(rows,today) {
   const scheduled=rows.find(edition=>edition.date===today)
   if(scheduled) return scheduled
@@ -119,6 +128,11 @@ export function dailyEditionFor(rows,today) {
   const dayNumber=Math.floor(Date.UTC(year,month-1,day)/86400000)
   const index=((dayNumber%pool.length)+pool.length)%pool.length
   return {...pool[index],date:today,diary:diaryFor(today)}
+}
+
+export function recentDailyHistory(rows, today, count = allCuratedEditions(rows).length - 1) {
+  const total = Math.max(0, count)
+  return Array.from({ length: total }, (_, offset) => dailyEditionFor(rows, shiftDate(today, -(offset + 1))))
 }
 
 export function editionDraft(edition) {

@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { ArrowUpRight, ArrowRight, CalendarDays, Clock3, Users, X, BookmarkPlus, ChevronLeft, ChevronRight } from 'lucide-vue-next'
-import { editions, shanghaiDate, dailyEditionFor, allCuratedEditions, editionDraft, diaryFor } from '../dailyContent'
+import { editions, shanghaiDate, dailyEditionFor, recentDailyHistory, editionDraft, diaryFor } from '../dailyContent'
 
 const emit = defineEmits(['collect'])
 const today = ref(shanghaiDate())
@@ -14,7 +14,7 @@ const closeButton = ref(null)
 const current = computed(() => dailyEditionFor(editions, today.value))
 const diary = computed(() => diaryFor(today.value))
 const isToday = computed(() => current.value?.date === today.value)
-const history = computed(() => allCuratedEditions(editions).filter(e => e.name !== current.value?.name))
+const history = computed(() => recentDailyHistory(editions, today.value))
 const dateNumber = date => date.slice(8)
 const dateMonth = date => `${date.slice(0, 4)} / ${date.slice(5, 7)}`
 
@@ -106,7 +106,7 @@ onBeforeUnmount(() => {
           <template v-else>
             <h2 id="archive-title">往期精选</h2>
             <p class="muted">挑一道合心意的，收进自己的菜谱库。</p>
-            <button v-for="edition in history" :key="edition.name" class="edition-archive-row" @click="showEdition(edition)">
+            <button v-for="edition in history" :key="edition.date + '-' + edition.name" class="edition-archive-row" @click="showEdition(edition)">
               <span v-if="edition.date" class="archive-day"><strong>{{ dateNumber(edition.date) }}</strong><small>{{ dateMonth(edition.date) }}</small></span>
               <span v-else class="archive-day" aria-hidden="true"><strong>{{ edition.emoji }}</strong></span>
               <span class="archive-info"><small>{{ edition.theme }}</small><strong>{{ edition.name }}</strong><span>{{ edition.headline }}</span></span>
