@@ -1,0 +1,11 @@
+# 页面底纹与手机每日精选
+
+2026-12-01 按反馈微调现有视觉。页面继续使用统一的植物与蒸汽 SVG 底纹，桌面透明度从 3% 调为 4.5%、平铺尺寸从 280×220 调为 260×204；手机为 4%、240×188。装饰层不接收点击，不修改业务页面入口。
+
+手机（宽度不超过 600px）精选卡改成 94px 图片与紧凑信息区，保留菜名、节气、用时、份数、查看和往期入口。推荐副标题在手机卡片收起，完整内容可打开查看。桌面卡片布局保留。
+
+验证：`npm --prefix frontend run build`、`git diff --check` 通过。临时数据库 Chromium 检查 360、390、430px 手机宽度，卡片高度从约 371px 降到 184px；1440px 桌面卡片高度保持 262px。精选详情与往期入口均可操作。逐页检查首页、搜菜、灶台、闯关、记录、菜单、采购、饮食计划和导入页的底纹与横向溢出，均通过。纯样式修改未运行后端测试。
+
+![手机调整前](screenshots/subtle-patterns-mobile-feature/before-390.png)
+![手机调整后](screenshots/subtle-patterns-mobile-feature/after-390.png)
+![桌面调整后](screenshots/subtle-patterns-mobile-feature/after-1440.png)

@@ -718,9 +718,9 @@ main {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: .03;
+  opacity: .045;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 280 220' fill='none' stroke='%23385340' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M58 143q19-24 28-52m-10 24q-5-18 10-24 4 15-10 24Zm-9 13q-18-2-18-17 16 1 18 17Zm7-8q17 3 23-13-16-3-23 13Z'/%3E%3Cpath d='M190 75c-11-12 11-16 3-29m13 26c12-12-8-16 1-29m15 32c-9-10 9-14 3-25'/%3E%3C/svg%3E");
-  background-size: 280px 220px;
+  background-size: 260px 204px;
 }
 
 .page-heading .heading-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -963,4 +963,9 @@ main {
 @media (prefers-reduced-motion: reduce) {
   .kitchen-command-actions button, .card-cook-btn { transition: none; }
   .kitchen-command-actions button:active, .card-cook-btn:active { transform: none; }
+}
+
+/* Keep the shared kitchen watermark light on smaller screens. */
+@media (max-width: 650px) {
+  .layout > main::before { opacity: .04; background-size: 240px 188px; }
 }
