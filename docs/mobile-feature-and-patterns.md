@@ -9,3 +9,7 @@
 ![手机调整前](screenshots/subtle-patterns-mobile-feature/before-390.png)
 ![手机调整后](screenshots/subtle-patterns-mobile-feature/after-390.png)
 ![桌面调整后](screenshots/subtle-patterns-mobile-feature/after-1440.png)
+
+后续按反馈改为手机左图右文：左侧用 `object-fit:contain` 保留整张图片，右侧展示菜名、节气、用时与查看入口，360/390/430px 高度均约 186px，桌面仍为 262px。构建和浏览器详情/往期操作验证通过。
+
+![手机左图右文](screenshots/mobile-feature-side-by-side/after-390.png)
