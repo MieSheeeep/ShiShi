@@ -13,3 +13,7 @@
 后续按反馈改为手机左图右文：左侧用 `object-fit:contain` 保留整张图片，右侧展示菜名、节气、用时与查看入口，360/390/430px 高度均约 186px，桌面仍为 262px。构建和浏览器详情/往期操作验证通过。
 
 ![手机左图右文](screenshots/mobile-feature-side-by-side/after-390.png)
+
+再次压紧卡片：照片按自然比例完整展示，使用内嵌圆角图，取消固定高度的照片色块；文字与底部入口使用紧凑行距。360/390/430px 卡片高度约 152px，桌面保持 262px，详情与往期操作通过浏览器验证。
+
+![紧凑横向精选](screenshots/mobile-feature-balanced/after-390.png)
