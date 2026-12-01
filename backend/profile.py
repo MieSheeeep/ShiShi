@@ -62,6 +62,22 @@ def install(app, engine, current_user):
         """返回当前账号的昵称，未设置时为空字符串，由前端回退显示用户名。"""
         return {'nickname': read(user['id'], 'nickname', 'nickname')}
 
+    @app.get('/api/profile/demo')
+    def read_demo(user: dict = Depends(current_user)):
+        """仅公开当前账号的演示标记及预置菜单，不返回其他设置。"""
+        with engine.connect() as db:
+            row = db.execute(text('SELECT body FROM settings WHERE key=:key'),
+                             {'key': key(user['id'], 'demo_fixture')}).first()
+        try:
+            fixture = json.loads(row.body) if row else {}
+        except (TypeError, ValueError):
+            fixture = {}
+        enabled = isinstance(fixture, dict) and fixture.get('version') == 1
+        ids = fixture.get('menu_recipe_ids', []) if enabled else []
+        ids = ids if isinstance(ids, list) else []
+        return {'enabled': enabled, 'menu_recipe_ids': list(dict.fromkeys(
+            value for value in ids if type(value) is int and 0 < value <= 9007199254740991))[:200]}
+
     @app.put('/api/profile/nickname')
     def save_nickname(body: Nickname, user: dict = Depends(current_user)):
         """保存昵称；传空字符串恢复为用户名。"""

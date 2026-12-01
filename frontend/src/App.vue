@@ -71,8 +71,10 @@ const accountOpen=ref(false), accountTab=ref('account'), aiDishes=ref([]), aiBus
 const accountPopoverOpen = ref(false)
 const accountProfile = ref(null), accountTrigger = ref(null)
 const user=ref(null), authReady=ref(false), avatarUrl=ref(''), nickname=ref('')
+const demoAccount=ref(false), demoStatusReady=ref(false)
+let accountEpoch=0
 const onboarding=ref(loadOnboarding()), welcomeOpen=ref(false), newAccount=ref(false), recipesReady=ref(false)
-const showPageGuide=computed(()=>Boolean(user.value&&!welcomeOpen.value&&!accountOpen.value&&!importer.value&&!editor.value&&!detail.value&&!tagManager.value&&shouldShowPageGuide(onboarding.value,page.value)))
+const showPageGuide=computed(()=>Boolean(user.value&&demoStatusReady.value&&!demoAccount.value&&!welcomeOpen.value&&!accountOpen.value&&!importer.value&&!editor.value&&!detail.value&&!tagManager.value&&shouldShowPageGuide(onboarding.value,page.value)))
 const recipeNames=computed(()=>recipes.value.map(r=>r.name))
 const draftDishName = computed(() => {
   const draft = journal.draft
@@ -104,7 +106,7 @@ async function completeWelcome(data){
 }
 function dismissPageGuide(){syncOnboarding(markPageSeen(onboarding.value,page.value))}
 function mutePageGuides(){syncOnboarding(muteAllGuides(onboarding.value))}
-function replayOnboarding(){if(!user.value)return;accountPopoverOpen.value=false;onboarding.value=resetOnboarding(user.value.id);accountOpen.value=false;welcomeOpen.value=true}
+function replayOnboarding(){if(!user.value||demoAccount.value)return;accountPopoverOpen.value=false;onboarding.value=resetOnboarding(user.value.id);accountOpen.value=false;welcomeOpen.value=true}
 const DEFAULT_NAV_PREFS = { pantry: true, 'meal-plan': false, menu: false, imports: false, stove: true, today: true, records: true, dailyFeature: true }
 function loadNavPrefs() {
   try {
@@ -119,13 +121,13 @@ const navPrefs = ref(loadNavPrefs())
 function updateNavPref(key, value) {
   if (!(key in DEFAULT_NAV_PREFS)) return
   navPrefs.value = { ...navPrefs.value, [key]: Boolean(value) }
-  try { localStorage.setItem('shishi-nav-prefs', JSON.stringify(navPrefs.value)) } catch {}
+  if (!demoAccount.value) { try { localStorage.setItem('shishi-nav-prefs', JSON.stringify(navPrefs.value)) } catch {} }
   if (!navPrefs.value[key] && !['menu', 'imports'].includes(key) && page.value === key) page.value = 'recipes'
 }
 function resetNavPrefs() {
   navPrefs.value = { ...DEFAULT_NAV_PREFS }
   if (page.value === 'meal-plan') page.value = 'recipes'
-  try { localStorage.setItem('shishi-nav-prefs', JSON.stringify(navPrefs.value)) } catch {}
+  if (!demoAccount.value) { try { localStorage.setItem('shishi-nav-prefs', JSON.stringify(navPrefs.value)) } catch {} }
 }
 const nav=computed(()=>[
   ['recipes','首页',House,'首页'],
@@ -169,11 +171,33 @@ const clearConfirm=ref(false),cancelConfirm=ref(false),shoppingSaving=ref(false)
 watch(completed,()=>{if(completed.value!==buyList.value.length)clearConfirm.value=false})
 function flash(msg){notice.value=msg;setTimeout(()=>notice.value='',3500)}
 async function load(){const account=user.value?.id;const [rows,tags]=await Promise.all([api('/recipes'),api('/tags')]);if(!account||user.value?.id!==account)return;recipes.value=rows;recipesReady.value=true;catalog.value=tags;activeTags.value=activeTags.value.filter(id=>tags.tags.some(t=>t.id===id));if(detail.value)detail.value=rows.find(r=>r.id===detail.value.id)||null}
-async function start(){const account=user.value?.id;if(!account)return;try{await Promise.all([load(),journal.loadAccount(account)]);if(user.value?.id!==account)return;selected.value=restoreMenu(localStorage,account).filter(id=>recipes.value.some(r=>r.id===id));const [items,settings,avatar,profileName]=await Promise.all([api('/shopping'),api('/settings'),api('/profile/avatar'),api('/profile/nickname')]);if(user.value?.id!==account)return;shopping.value=items;have.value=settings.ingredients;staples.value=settings.staples;avatarUrl.value=avatar.url||'';nickname.value=profileName.nickname||''}catch(e){if(user.value?.id===account)error.value=e.message}}
+async function start(){
+  const account=user.value?.id, epoch=accountEpoch
+  if(!account)return
+  try{
+    const [, , items, settings, avatar, profileName, demo]=await Promise.all([
+      load(),journal.loadAccount(account),api('/shopping'),api('/settings'),
+      api('/profile/avatar'),api('/profile/nickname'),api('/profile/demo')
+    ])
+    if(user.value?.id!==account||epoch!==accountEpoch)return
+    demoAccount.value=demo.enabled===true
+    demoStatusReady.value=true
+    if(demoAccount.value){
+      navPrefs.value=Object.fromEntries(Object.keys(DEFAULT_NAV_PREFS).map(key=>[key,true]))
+      welcomeOpen.value=false
+    }
+    let hasSavedMenu=true
+    try{hasSavedMenu=localStorage.getItem(`shishi-menu:${account}`)!==null}catch{}
+    const ids=demoAccount.value&&!hasSavedMenu?demo.menu_recipe_ids:restoreMenu(localStorage,account)
+    selected.value=(Array.isArray(ids)?ids:[]).filter(id=>recipes.value.some(r=>r.id===id))
+    shopping.value=items;have.value=settings.ingredients;staples.value=settings.staples
+    avatarUrl.value=avatar.url||'';nickname.value=profileName.nickname||''
+  }catch(e){if(user.value?.id===account&&epoch===accountEpoch){demoStatusReady.value=true;error.value=e.message}}
+}
 function setAvatar(value){avatarUrl.value=value||''}
 function setNickname(value){nickname.value=value||''}
 function inventoryChanged(settings){have.value=settings.ingredients;staples.value=settings.staples;aiDishes.value=[]}
-function leave(){deleteTarget.value=null;deleteBusy.value=false;deleteError.value='';busy.value=false;accountPopoverOpen.value=false;journal.reset();journalStarting.value=false;user.value=null;pantryStart.value='inventory';recipes.value=[];catalog.value={groups:[],tags:[]};shopping.value=[];selected.value=[];done.value={};managing.value=false;picked.value=[];deleteConfirm.value=false;showMenu.value=false;detail.value=null;editor.value=null;queuedEditor.value=false;extractedQueue.value=[];importMeta.value=null;tagManager.value=false;importer.value=false;resetImportFeedback();captureActive.value=false;url.value='';keyword.value='';aiPrompt.value='';fallbackText.value='';clearTimeout(highlightTimer.value);highlightRecipeId.value=null;highlightAfterSave.value=false;have.value=[];staples.value=[];error.value='';activeTags.value=[];query.value='';listPage.value=1;barClosed.value=false;accountOpen.value=false;aiDishes.value=[];aiError.value='';avatarUrl.value='';nickname.value='';welcomeOpen.value=false;onboarding.value={welcomeDone:true,seenPages:[],guidesMuted:false}}
+function leave(){accountEpoch++;demoAccount.value=false;demoStatusReady.value=false;navPrefs.value=loadNavPrefs();deleteTarget.value=null;deleteBusy.value=false;deleteError.value='';busy.value=false;accountPopoverOpen.value=false;journal.reset();journalStarting.value=false;user.value=null;pantryStart.value='inventory';recipes.value=[];catalog.value={groups:[],tags:[]};shopping.value=[];selected.value=[];done.value={};managing.value=false;picked.value=[];deleteConfirm.value=false;showMenu.value=false;detail.value=null;editor.value=null;queuedEditor.value=false;extractedQueue.value=[];importMeta.value=null;tagManager.value=false;importer.value=false;resetImportFeedback();captureActive.value=false;url.value='';keyword.value='';aiPrompt.value='';fallbackText.value='';clearTimeout(highlightTimer.value);highlightRecipeId.value=null;highlightAfterSave.value=false;have.value=[];staples.value=[];error.value='';activeTags.value=[];query.value='';listPage.value=1;barClosed.value=false;accountOpen.value=false;aiDishes.value=[];aiError.value='';avatarUrl.value='';nickname.value='';welcomeOpen.value=false;onboarding.value={welcomeDone:true,seenPages:[],guidesMuted:false}}
 async function authenticated(data){
   leave()
   user.value=data.user
@@ -416,7 +440,7 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
     <div class="mobile-profile">
       <button type="button" class="mobile-avatar" :class="{ 'has-label': avatarUrl || (nickname || user.username).length > 1 }" @click="openAccount" :aria-label="'设置：' + (nickname || user.username)" title="设置">
         <span class="mobile-avatar-dot"><img v-if="avatarUrl" :src="avatarUrl" alt="" /><template v-else>{{ (nickname || user.username).slice(0, 1) }}</template></span>
-        <span v-if="avatarUrl || (nickname || user.username).length > 1" class="mobile-nickname">{{ nickname || user.username }}</span>
+        <span v-if="avatarUrl || (nickname || user.username).length > 1" class="mobile-nickname">{{ nickname || user.username }}</span><small v-if="demoAccount" class="mobile-demo-mark" title="演示账号 · 虚构使用记录">演示</small>
       </button>
     </div>
     <p class="sidebar-label">我的厨房</p>
@@ -444,6 +468,7 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
     <header class="topbar">
       <div class="topbar-left">
         <span>我的厨房 <span class="slash">/</span> {{pageLabel}}</span>
+        <small v-if="demoAccount" class="demo-account-label">演示账号 · 虚构使用记录</small>
       </div>
     </header>
     <div class="content">
@@ -503,7 +528,7 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
   <RecipeDetail v-if="detail" :key="detail.id" :recipe="detail" :done="done" :selected="selected.includes(detail.id)" @close="detail=null" @edit="edit" @remove="remove" @toggle="toggle" @cook="beginCooking([$event])"/>
   <TagManager v-if="tagManager" :catalog="catalog" @close="tagManager=false" @changed="load"/>
   <AccountPanel v-if="accountOpen" :username="user.username" :nickname="nickname" :avatar="avatarUrl" :level="journal.summary.level" :meals="journal.summary.meals" :initial-tab="accountTab" :nav-prefs="navPrefs" @close="accountOpen=false" @logout="signOut" @avatar-changed="setAvatar" @nickname-changed="setNickname" @replay-onboarding="replayOnboarding" @toggle-nav-pref="updateNavPref" @reset-nav-prefs="resetNavPrefs"/>
-  <OnboardingWelcome v-if="welcomeOpen" :existing-names="recipeNames" :meal-plan-enabled="navPrefs['meal-plan']" :menu-enabled="navPrefs.menu"
+  <OnboardingWelcome v-if="welcomeOpen&&demoStatusReady&&!demoAccount" :existing-names="recipeNames" :meal-plan-enabled="navPrefs['meal-plan']" :menu-enabled="navPrefs.menu"
     @close="closeWelcome" @completed="completeWelcome" @imported="completeWelcome"/>
   <ConfirmDialog v-if="deleteTarget" title="删除食谱"
     :message="`确定删除「${deleteTarget.name}」吗？删除后无法恢复。`"
@@ -542,6 +567,8 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
 .top-account-btn{border:0;background:transparent;padding:4px 6px;border-radius:6px;cursor:pointer;font:inherit}
 .top-account-btn:hover{background:var(--soft)}
 .top-account i{display:inline-block;width:6px;height:6px;background:#73976b;border-radius:50%}
+.demo-account-label{margin-left:auto;font-size:11px;color:var(--muted);white-space:nowrap}
+.topbar-left:has(.demo-account-label){width:100%;flex-wrap:wrap;gap:8px}
 .mobile-profile{display:none}
 .app-toast{z-index:80}
 .import-state-enter-active,.import-state-leave-active{transition:opacity .2s ease,transform .2s ease}
@@ -650,4 +677,8 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
 .pantry-chip em{font-style:normal;color:#6b7a52;font-size:11px}
 .pantry-chip button{border:0;background:none;padding:0;cursor:pointer;color:#8a9078;font-size:14px;line-height:1}
 .pantry-chip button:hover{color:#b4552f}
+</style>
+
+<style scoped>
+.mobile-demo-mark{padding:2px 4px;border-radius:5px;background:#f2e7d2;color:#835936;font-size:9px;font-weight:500;line-height:1.4;flex:none}
 </style>

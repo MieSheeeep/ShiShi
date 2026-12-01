@@ -153,6 +153,7 @@
 | PUT | `/api/profile/avatar` | 是 | 更换头像 `{"url": "/api/media/<哈希>.<扩展名>"}`；只接受已保存在本机媒体目录的图片，非本机地址或不存在的文件返回 422；传空串恢复首字母头像 |
 | GET | `/api/profile/nickname` | 是 | 读取当前账号昵称 `{"nickname": "..."}`；未设置时为空字符串，前端回退显示用户名 |
 | PUT | `/api/profile/nickname` | 是 | 保存昵称 `{"nickname": "..."}`，去掉首尾空白后最长 24 字，超长返回 422；传空串恢复为用户名显示；用户名本身不可修改 |
+| GET | `/api/profile/demo` | 是 | 仅返回本账号演示标记与预置菜单 `{enabled, menu_recipe_ids}`；普通账号返回 `false` 与空列表，不返回密码、密钥或其他设置。演示账号只由显式 CLI 创建，见 [演示账号](demo-account.md) |
 | GET | `/api/recipes?tag_id=<ID>&tag_id=<ID>` | 是 | 当前用户的食谱列表，多个标签为“同时满足” |
 | POST | `/api/recipes` | 是 | 新增食谱；来源链接在当前账号内重复返回 409 |
 | PUT | `/api/recipes/{id}` | 是 | 更新食谱；只能改自己的记录 |
