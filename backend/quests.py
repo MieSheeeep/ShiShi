@@ -32,7 +32,7 @@ STAR_RULES = (
 )
 
 RANK_RULE = ('每完成一餐、其中有做成的菜 +1 分；整餐都标为「还想再练」，每累计 3 餐 +1 分；'
-             '每集满 6 颗闯关星 +1 分。段位只升不降，新赛季重新起跑。')
+             '每集满 6 颗闯关星 +1 分。主动放弃已开始的闯关每餐扣 1 分，最低 0 分，允许降星降段。自由菜须先通过 AI 难度评估才能计分。')
 
 BLIND_BOX_TWISTS = (
     '过程中随手拍 1 张灶台照',
@@ -193,9 +193,26 @@ def find_stage(stage_id):
     raise KeyError(stage_id)
 
 
-def quest_snapshot(stage_id):
+def stage_choices(stage):
+    from backend.quest_choices import ALTERNATIVES
+    primary = deepcopy(stage)
+    primary['id'] = stage['id'] + '-default'
+    choices = [primary]
+    for raw in ALTERNATIVES[stage['id']]:
+        choice = deepcopy(raw)
+        choice['ingredients'] = _ingredients(*choice['ingredients'])
+        choice['steps'] = _steps(*choice['steps'])
+        choices.append(choice)
+    return choices
+
+
+def quest_snapshot(stage_id, choice_id=None):
     """Return a self-contained cooking snapshot for one built-in stage."""
     stage, chapter = find_stage(stage_id)
+    if choice_id:
+        stage = next((c for c in stage_choices(stage) if c['id'] == choice_id), None)
+        if stage is None:
+            raise KeyError(choice_id)
     document = {
         'schema_version': 2,
         'name': stage['name'],
@@ -228,10 +245,12 @@ def _stage_dishes(sessions, stage):
     """Pair a stage with every completed attempt, including legacy records."""
     rows = []
     for session in sessions:
+        if session.get('state') != 'completed' or session.get('rank_eligible') is False:
+            continue
         for dish in _effective_dishes(session):
             if dish.get('quest_stage') == stage['id']:
                 rows.append((session, dish))
-            elif not dish.get('quest_stage') and dish.get('snapshot', {}).get('name') == stage['name']:
+            elif not session.get('rank_rules_version') and not dish.get('quest_stage') and dish.get('snapshot', {}).get('name') == stage['name']:
                 # Before quest_stage existed, the built-in chapters launched
                 # these dishes by name; keep that history in the new star map.
                 rows.append((session, dish))
@@ -249,11 +268,37 @@ def _dish_stars(dish):
     return 3 if photos and len(note) >= 8 else 2
 
 
+def _rank_points(sessions):
+    # Floor each penalty at the time it occurs; abandoning at zero creates no debt.
+    events = sorted(sessions, key=lambda s: (
+        (s.get('completed_at') if s.get('state') == 'completed' else s.get('updated_at')) or '', s.get('id', 0)))
+    points = wins = practice = 0
+    best_stars = {}
+    stages = [stage for chapter in CATALOG for stage in chapter['stages']]
+    for session in events:
+        if session.get('state') == 'withdrawn':
+            points = max(0, points - session.get('abandon_penalty', 0))
+        elif session.get('state') == 'completed' and session.get('rank_eligible') is not False:
+            before = wins + practice // 3 + sum(best_stars.values()) // 6
+            if any(d.get('outcome') == 'success' for d in _effective_dishes(session)):
+                wins += 1
+            else:
+                practice += 1
+            for stage in stages:
+                stars = max((_dish_stars(d) for _, d in _stage_dishes([session], stage)), default=0)
+                best_stars[stage['id']] = max(best_stars.get(stage['id'], 0), stars)
+            after = wins + practice // 3 + sum(best_stars.values()) // 6
+            points += after - before
+    return points
+
+
 def _rank(sessions, quest_stars):
-    wins = sum(1 for session in sessions if any(d.get('outcome') == 'success' for d in _effective_dishes(session)))
-    practice = len(sessions) - wins
+    eligible = [s for s in sessions if s.get('state') == 'completed' and s.get('rank_eligible') is not False]
+    penalties = sum(s.get('abandon_penalty', 0) for s in sessions if s.get('state') == 'withdrawn')
+    wins = sum(1 for session in eligible if any(d.get('outcome') == 'success' for d in _effective_dishes(session)))
+    practice = len(eligible) - wins
     bonus = quest_stars // 6
-    points = wins + practice // 3 + bonus
+    points = _rank_points(sessions)
     index = max(i for i, tier in enumerate(RANK_TIERS) if points >= tier['min'])
     tier = RANK_TIERS[index]
     next_tier = RANK_TIERS[index + 1] if index + 1 < len(RANK_TIERS) else None
@@ -267,6 +312,7 @@ def _rank(sessions, quest_stars):
         'stars_max': 5,
         'points': points,
         'wins': wins,
+        'abandon_penalties': penalties,
         'practice_meals': practice,
         'quest_bonus': bonus,
         'courage': practice % 3,
@@ -371,7 +417,7 @@ def _blind_box(sessions, stages, user_id, today):
                     or (not dish.get('quest_stage')
                         and dish.get('snapshot', {}).get('name') == stage['name'])
                     for dish in _effective_dishes(session))
-            for session in sessions
+            for session in sessions if session.get('rank_eligible') is not False
         )
         options.append({
             'stage_id': stage['id'],
@@ -386,7 +432,8 @@ def _blind_box(sessions, stages, user_id, today):
 
 
 def payload(db, user_id):
-    sessions = sorted((session for session in store.all_sessions(db, user_id)
+    all_records = store.all_sessions(db, user_id)
+    sessions = sorted((session for session in all_records
                        if session.get('state') == 'completed'),
                       key=lambda session: (session.get('completed_at') or '', session.get('id', 0)))
     stages = []
@@ -403,6 +450,7 @@ def payload(db, user_id):
             stages.append({
                 'id': stage['id'],
                 'name': stage['name'],
+                'choices': [{k: deepcopy(c[k]) for k in ('id','name','emoji','cover','minutes','difficulty','tip','ingredients','steps')} for c in stage_choices(stage)],
                 'emoji': stage['emoji'],
                 'cover': stage['cover'],
                 'minutes': stage['minutes'],
@@ -494,7 +542,7 @@ def payload(db, user_id):
     totals['secrets'] = sum(1 for secret in secrets if secret['unlocked'])
     totals['secrets_total'] = len(secrets)
 
-    rank = _rank(sessions, total_stars)
+    rank = _rank(all_records, total_stars)
     eggs = _easter_eggs(sessions, stages, rank, secrets)
     for stage in stages:
         stage.pop('rows', None)
@@ -511,8 +559,10 @@ def payload(db, user_id):
     }
 
 
-def install(app, engine, current_user):
+def install(app, engine, current_user, ai_settings=None):
     @app.get('/api/kitchen-quest')
     def kitchen_quest(user: dict = Depends(current_user)):
         with engine.connect() as db:
-            return payload(db, user['id'])
+            result = payload(db, user['id'])
+            result['free_choice_available'] = bool(ai_settings and ai_settings(user['id']).get('key'))
+            return result

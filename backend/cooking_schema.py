@@ -36,6 +36,9 @@ class Create(Dated):
     dish_key: str | None = Field(default=None, min_length=1, max_length=100)
     quest_stage: str | None = Field(default=None, min_length=1, max_length=20)
 
+    quest_choice: str | None = Field(default=None, min_length=1, max_length=40)
+    quest_assessment_id: str | None = Field(default=None, min_length=1, max_length=100)
+
     @field_validator('client_id')
     @classmethod
     def valid_uuid(cls, value):
@@ -56,6 +59,10 @@ class Create(Dated):
             raise ValueError('食谱编号重复或无效')
         if self.dish_key and not self.manual_name:
             raise ValueError('继续练习需填写菜名')
+        if (self.quest_choice or self.quest_assessment_id) and not self.quest_stage:
+            raise ValueError('候选菜与评估凭证需要对应关卡')
+        if self.quest_choice and self.quest_assessment_id:
+            raise ValueError('请选择内置菜或已评估菜谱之一')
         return self
 
 
@@ -92,3 +99,15 @@ class Patch(Dated, Version):
 class Mark(Request):
     dish_key: str = Field(min_length=1, max_length=100)
     status: Literal['tried', 'practice', 'signature']
+
+
+class Assessment(Request):
+    stage_id: str = Field(min_length=1, max_length=20)
+    recipe_id: int | None = Field(default=None, ge=1, le=2**63-1)
+    candidate: dict | None = None
+
+    @model_validator(mode='after')
+    def selection(self):
+        if (self.recipe_id is None) == (self.candidate is None):
+            raise ValueError('请选择已有食谱或提交完整候选食谱')
+        return self

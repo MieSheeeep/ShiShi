@@ -8,7 +8,8 @@ from uuid import uuid4
 from fastapi import Depends, HTTPException, Path, Query
 from sqlalchemy import text
 
-from backend import cooking_schema as schema, cooking_store as store, media, quests
+from backend import cooking_schema as schema, cooking_store as store, media, quests, quest_assessments
+from backend.recipe_schema import Recipe
 
 SessionId = Annotated[int, Path(ge=1, le=2**63 - 1)]
 
@@ -21,7 +22,7 @@ def record_upload(engine, user_id, url):
 
 def new_dish(recipe_id, snapshot, key, quest_stage=None):
     dish = {'id': str(uuid4()), 'dish_key': key, 'recipe_id': recipe_id,
-            'snapshot': snapshot, 'outcome': 'pending', 'note': '', 'photos': [], 'completed_steps': []}
+            'snapshot': snapshot, 'quest_eligible': bool(quest_stage), 'outcome': 'pending', 'note': '', 'photos': [], 'completed_steps': []}
     if quest_stage:
         dish['quest_stage'] = quest_stage
     return dish
@@ -32,8 +33,51 @@ def check_version(session, version):
         raise HTTPException(409, '记录已更新，请刷新后重试；本次输入尚未保存')
 
 
-def install(app, engine, current_user):
+def install(app, engine, current_user, ai_settings=None):
     store.initialize(engine)
+    quest_assessments.initialize(engine)
+
+    def settings_for(user_id):
+        settings = ai_settings(user_id) if ai_settings else {}
+        if not settings.get('key'):
+            raise HTTPException(409, '请先配置 AI 接口，才能自由选择闯关菜谱')
+        return settings
+
+    def check_stage(db, user_id, stage_id):
+        try:
+            stage, _ = quests.find_stage(stage_id)
+        except KeyError:
+            raise HTTPException(404, '内置关卡不存在')
+        state = quests.payload(db, user_id)
+        current = next(s for c in state['chapters'] for s in c['stages'] if s['id'] == stage_id)
+        if not current['unlocked']:
+            raise HTTPException(409, current['unlock_hint'])
+        return stage
+
+    def owned_snapshot(db, user_id, recipe_id):
+        row = db.execute(text('SELECT body FROM recipes WHERE id=:id AND user_id=:user'),
+                         {'id': recipe_id, 'user': user_id}).first()
+        if row is None:
+            raise HTTPException(404, '食谱不存在')
+        return json.loads(row.body)
+
+    @app.post('/api/kitchen-quest/assessments')
+    def assess(body: schema.Assessment, user: dict = Depends(current_user)):
+        settings = settings_for(user['id'])
+        with engine.connect() as db:
+            stage = check_stage(db, user['id'], body.stage_id)
+            raw = owned_snapshot(db, user['id'], body.recipe_id) if body.recipe_id else body.candidate
+        try:
+            snapshot = Recipe.model_validate(raw).model_dump()
+            grade = quest_assessments.assess(settings, snapshot)
+        except (ValueError, TypeError, AttributeError):
+            raise HTTPException(422, '菜谱或 AI 评估结果无效，请检查完整食材、做法与接口配置后重试')
+        if grade['difficulty'] < stage['difficulty']:
+            return {**grade, 'eligible': False, 'required_difficulty': stage['difficulty']}
+        result = quest_assessments.save_assessment(engine, user['id'], body.stage_id,
+                                                   snapshot, grade, body.recipe_id)
+        return {**result, 'eligible': True, 'required_difficulty': stage['difficulty']}
+
 
     @app.post('/api/cooking-sessions')
     def create(body: schema.Create, user: dict = Depends(current_user)):
@@ -43,13 +87,44 @@ def install(app, engine, current_user):
                                   {'user': user['id'], 'client': body.client_id}).first()
             if previous:
                 return json.loads(previous.body)
+            stage_id, choice_id, assessment_id = body.quest_stage, body.quest_choice, body.quest_assessment_id
+            existing = None
+            if body.manual_name and body.dish_key:
+                existing = next((d for record in reversed(store.all_sessions(db, user['id']))
+                                 for d in record['dishes'] if d['dish_key'] == body.dish_key), None)
+                if existing is None:
+                    raise HTTPException(404, '菜品不存在')
+                if existing.get('quest_stage'):
+                    stage_id = existing['quest_stage']
+                    choice_id = existing.get('quest_choice')
+                    assessment_id = existing.get('quest_assessment_id')
             dishes = []
-            if body.quest_stage:
-                try:
-                    snapshot = quests.quest_snapshot(body.quest_stage)
-                except KeyError:
-                    raise HTTPException(404, '内置关卡不存在')
-                dishes.append(new_dish(None, snapshot, f'quest:{body.quest_stage}', body.quest_stage))
+            if stage_id:
+                stage = check_stage(db, user['id'], stage_id)
+                if assessment_id:
+                    settings_for(user['id'])
+                    assessment = quest_assessments.load_assessment(db, user['id'], assessment_id)
+                    if assessment['stage_id'] != stage_id or assessment['difficulty'] < stage['difficulty']:
+                        raise HTTPException(409, '难度评估与本关不匹配，请重新评估')
+                    if assessment['recipe_id']:
+                        current = owned_snapshot(db, user['id'], assessment['recipe_id'])
+                        if quest_assessments.recipe_fingerprint(current) != assessment['fingerprint']:
+                            raise HTTPException(409, '食谱内容已修改，请重新评估难度')
+                    snapshot = deepcopy(assessment['snapshot'])
+                    dish = new_dish(assessment['recipe_id'], snapshot,
+                                    f'quest:{stage_id}:ai:{assessment["fingerprint"]}', stage_id)
+                    dish['quest_assessment_id'] = assessment['id']
+                    dish['assessed_difficulty'] = assessment['difficulty']
+                else:
+                    try:
+                        snapshot = quests.quest_snapshot(stage_id, choice_id)
+                    except KeyError:
+                        raise HTTPException(404, '本关候选菜不存在')
+                    choice = choice_id or stage_id + '-default'
+                    key = f'quest:{stage_id}' if choice == stage_id + '-default' else f'quest:{stage_id}:{choice}'
+                    dish = new_dish(None, snapshot, key, stage_id)
+                    dish['quest_choice'] = choice
+                dishes.append(dish)
             for rid in body.recipe_ids:
                 row = db.execute(text('SELECT body FROM recipes WHERE id=:id AND user_id=:user'),
                                  {'id': rid, 'user': user['id']}).first()
@@ -59,12 +134,8 @@ def install(app, engine, current_user):
                 snapshot['cover'] = snapshot.get('cover') or next(iter(snapshot.get('images', [])), '')
                 key = store.recipe_instance(db, user['id'], rid)
                 dishes.append(new_dish(rid, snapshot, key))
-            if body.manual_name:
+            if body.manual_name and not stage_id:
                 if body.dish_key:
-                    existing = next((d for s in reversed(store.all_sessions(db, user['id']))
-                                     for d in s['dishes'] if d['dish_key'] == body.dish_key), None)
-                    if existing is None:
-                        raise HTTPException(404, '菜品不存在')
                     dishes.append(new_dish(existing['recipe_id'], deepcopy(existing['snapshot']), body.dish_key))
                 else:
                     dishes.append(new_dish(None, {'name': body.manual_name.strip(), 'cover': '', 'emoji': '🍳',
@@ -74,7 +145,7 @@ def install(app, engine, current_user):
             moment = store.now()
             session = {'number': number, 'client_id': body.client_id, 'version': 1, 'state': 'in_progress',
                        'cooked_on': body.cooked_on or schema.shanghai_today().isoformat(), 'meal_slot': body.meal_slot or '',
-                       'title': '', 'note': '',
+                       'title': '', 'note': '', 'rank_rules_version': 2, 'rank_eligible': bool(stage_id),
                        'started_at': moment, 'completed_at': None, 'updated_at': moment, 'dishes': dishes}
             result = db.execute(text('INSERT INTO cooking_sessions(user_id,number,client_id,version,state,cooked_on,'
                 'started_at,completed_at,updated_at,body) VALUES(:user,:number,:client_id,:version,:state,:cooked_on,'
@@ -154,6 +225,8 @@ def install(app, engine, current_user):
             if target == 'completed':
                 store.confirmed(session)
                 session['completed_at'] = store.now()
+            if target == 'withdrawn' and session['state'] == 'in_progress' and any(d.get('quest_stage') for d in session['dishes']):
+                session['abandon_penalty'] = 1
             session.update(state=target, version=session['version'] + 1, updated_at=store.now())
             store.save(db, user['id'], session)
             return session

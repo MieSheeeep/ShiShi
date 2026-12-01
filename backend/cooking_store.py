@@ -122,5 +122,5 @@ def summary(db, user_id):
     meals = len(sessions)
     from backend import quests
     return {'meals': meals, 'dishes': len(repertoire),
-            'level': quests.rank_for_sessions(sessions),
+            'level': quests.rank_for_sessions(all_sessions(db, user_id)),
             'achievements': list(achievements.values()), 'repertoire': list(repertoire.values())}

@@ -45,6 +45,7 @@ test('stageForDish resolves by quest_stage first and by name as a fallback', () 
   assert.equal(stageForDish(view, { quest_stage: 's-1' }).name, '番茄炒蛋')
   assert.equal(stageForDish(view, { snapshot: { name: '葱花鸡蛋饼' } }).id, 's-2')
   assert.equal(stageForDish(view, { snapshot: { name: '不存在的菜' } }), null)
+  assert.equal(stageForDish(view, { quest_eligible: false, snapshot: { name: '番茄炒蛋' } }), null)
 })
 
 test('star goals and note length follow the 3-star rules', () => {

@@ -20,7 +20,7 @@ import SpotlightTour from './components/SpotlightTour.vue'
 import ChefEmblem from './components/ChefEmblem.vue'
 import CraftLoader from './components/CraftLoader.vue'
 import KitchenArtwork from './components/KitchenArtwork.vue'
-import ImportProgress from './components/ImportProgress.vue'
+import ImportWorkspace from './components/ImportWorkspace.vue'
 import MealPlan from './components/MealPlan.vue'
 import { loadOnboarding, saveOnboarding, markWelcomeDone, shouldShowPageGuide, markPageSeen, muteAllGuides, resetOnboarding } from './onboarding'
 import { menuRecipes, restoreMenu, saveMenu } from './menuSelection'
@@ -28,13 +28,14 @@ import { buildRecipeHistoryBadges } from './homeRecipeBadges'
 import { setAtHome, editAmount } from './shoppingState'
 import { notify, toast } from './toast'
 import { Leaf, Refrigerator, ShoppingBasket, Plus, Search, ArrowUpRight, Clock3, X, Check, Link, Pencil, Trash2, ArrowRight, ChefHat, Flame, Download, Sparkles, House, NotebookPen, Settings, Trophy, Compass, LogOut, ChevronsUpDown, PanelLeftClose, PanelLeftOpen, CalendarDays } from 'lucide-vue-next'
-const VALID_PAGES = ['recipes', 'pantry', 'stove', 'today', 'records', 'menu', 'shopping', 'meal-plan']
+const VALID_PAGES = ['recipes', 'pantry', 'stove', 'today', 'records', 'menu', 'shopping', 'meal-plan', 'imports']
 function readHashPage() {
   const raw = (typeof window !== 'undefined' ? window.location.hash : '').replace(/^#\/?/, '')
   return VALID_PAGES.includes(raw) ? raw : 'recipes'
 }
-const page=ref(readHashPage()), recipes=ref([]), query=ref(''), activeTags=ref([]), catalog=ref({groups:[],tags:[]}), tagManager=ref(false), selected=ref([]), detail=ref(null), editor=ref(null), editorGeneration=ref(0), queuedEditor=ref(false), importer=ref(false), url=ref(''), keyword=ref(''), aiPrompt=ref(''), fallbackText=ref(''), extractedQueue=ref([]), importMeta=ref(null), importStage=ref(''), captureActive=ref(false), importFallback=ref(false), importProgress=ref(null), busy=ref(false), notice=ref(''), error=ref(''), shopping=ref([]), have=ref([]), staples=ref([]), pantryStart=ref('inventory'), done=ref({}), barClosed=ref(false)
+const page=ref(readHashPage()), recipes=ref([]), query=ref(''), activeTags=ref([]), catalog=ref({groups:[],tags:[]}), tagManager=ref(false), selected=ref([]), detail=ref(null), editor=ref(null), editorGeneration=ref(0), queuedEditor=ref(false), url=ref(''), keyword=ref(''), aiPrompt=ref(''), fallbackText=ref(''), extractedQueue=ref([]), importMeta=ref(null), importStage=ref(''), captureActive=ref(false), importFallback=ref(false), importProgress=ref(null), busy=ref(false), notice=ref(''), error=ref(''), shopping=ref([]), have=ref([]), staples=ref([]), pantryStart=ref('inventory'), done=ref({}), barClosed=ref(false)
 const sidebarCollapsed = ref(false)
+const importer = computed({ get: () => page.value === 'imports', set: open => { if (open) page.value = 'imports'; else if (page.value === 'imports') page.value = 'recipes' } })
 const topbarSidebarToggle = ref(null)
 try { sidebarCollapsed.value = localStorage.getItem('shishi-sidebar-collapsed') === '1' } catch {}
 function toggleSidebar() {
@@ -104,7 +105,7 @@ async function completeWelcome(data){
 function dismissPageGuide(){syncOnboarding(markPageSeen(onboarding.value,page.value))}
 function mutePageGuides(){syncOnboarding(muteAllGuides(onboarding.value))}
 function replayOnboarding(){if(!user.value)return;accountPopoverOpen.value=false;onboarding.value=resetOnboarding(user.value.id);accountOpen.value=false;welcomeOpen.value=true}
-const DEFAULT_NAV_PREFS = { pantry: true, 'meal-plan': false, menu: false, stove: true, today: true, records: true, dailyFeature: true }
+const DEFAULT_NAV_PREFS = { pantry: true, 'meal-plan': false, menu: false, imports: false, stove: true, today: true, records: true, dailyFeature: true }
 function loadNavPrefs() {
   try {
     const saved = JSON.parse(localStorage.getItem('shishi-nav-prefs') || 'null')
@@ -119,7 +120,7 @@ function updateNavPref(key, value) {
   if (!(key in DEFAULT_NAV_PREFS)) return
   navPrefs.value = { ...navPrefs.value, [key]: Boolean(value) }
   try { localStorage.setItem('shishi-nav-prefs', JSON.stringify(navPrefs.value)) } catch {}
-  if (!navPrefs.value[key] && key !== 'menu' && page.value === key) page.value = 'recipes'
+  if (!navPrefs.value[key] && !['menu', 'imports'].includes(key) && page.value === key) page.value = 'recipes'
 }
 function resetNavPrefs() {
   navPrefs.value = { ...DEFAULT_NAV_PREFS }
@@ -133,15 +134,16 @@ const nav=computed(()=>[
   ...(navPrefs.value.stove ? [['stove','灶台',ChefHat,'灶台']] : []),
   ...(navPrefs.value.today ? [['today','厨房闯关',Flame,'闯关']] : []),
   ...(navPrefs.value.records ? [['records','下厨记录',NotebookPen,'记录']] : []),
+  ...(navPrefs.value.imports ? [['imports','导入食谱',Link,'导入']] : []),
   ...(navPrefs.value.menu ? [['menu','菜单与采购',ShoppingBasket,'采购']] : []),
 ])
-const pageLabel=computed(()=>({'meal-plan':'每周饮食计划',stove:'灶台',menu:'菜单与采购',shopping:'采购清单'})[page.value]||nav.value.find(n=>n[0]===page.value)?.[1])
+const pageLabel=computed(()=>({imports:'导入食谱','meal-plan':'每周饮食计划',stove:'灶台',menu:'菜单与采购',shopping:'采购清单'})[page.value]||nav.value.find(n=>n[0]===page.value)?.[1])
 const menuStart = ref('choose')
 const selectionPage = computed(() => page.value === 'recipes' || page.value === 'pantry')
 const hasSelection = computed(() => selectionPage.value && selected.value.length > 0 && !managing.value)
 const showCookingPill = computed(() => journal.draft && page.value !== 'stove' && page.value !== 'recipes')
 watch(page,(value)=>{window.scrollTo({top:0});if(value==='records')journal.loadRecords({page:1,state:'completed',month:'',dish_key:''}).catch(()=>{})})
-function navigate(value){if(value==='menu')menuStart.value='choose';page.value=value;error.value='';if(value==='pantry')pantryStart.value='inventory'}
+function navigate(value){if(importer.value&&busy.value){window.history.replaceState(window.history.state,'','#/imports');return}if(value==='menu')menuStart.value='choose';page.value=value;error.value='';if(value==='pantry')pantryStart.value='inventory'}
 function openCooking(){if(user.value&&journal.accountId===user.value.id&&journal.draft)page.value='stove'}
 async function beginCooking(ids){
   if(cookingBusy.value||!user.value)return
@@ -212,8 +214,8 @@ async function focusSavedRecipe(recipeId){
   highlightTimer.value=setTimeout(()=>{if(highlightRecipeId.value===recipeId)highlightRecipeId.value=null},4500)
 }
 function resetImportFeedback(){error.value='';importStage.value='';importFallback.value=false}
-function openImporter(){resetImportFeedback();captureActive.value=false;importer.value=true}
-function openExtractedDraft(index=0){setEditor(extractedQueue.value.splice(index,1)[0],true);importer.value=false;error.value=''}
+function openImporter(){if(busy.value)return;resetImportFeedback();captureActive.value=false;importer.value=true}
+function openExtractedDraft(index=0,fromResponse=false){if(busy.value&&!fromResponse)return;setEditor(extractedQueue.value.splice(index,1)[0],true);importer.value=false;error.value=''}
 function cancelEditor(){highlightAfterSave.value=false;if(queuedEditor.value&&editor.value)extractedQueue.value.unshift(editor.value);editor.value=null;queuedEditor.value=false;importMeta.value=null;if(extractedQueue.value.length){importer.value=true;importFallback.value=false}}
 function focusAiPrompt(){document.querySelector('.import-ai textarea')?.focus()}
 async function importLink(){
@@ -250,12 +252,12 @@ async function extractPastedText(){
     if(user.value!==account)return
     extractedQueue.value=[...(data.recipes||[])]
     if(!extractedQueue.value.length)throw new Error('正文中没有识别出食谱，请检查正文后重试')
-    fallbackText.value='';importMeta.value=null;importFallback.value=false;openExtractedDraft()
+    fallbackText.value='';importMeta.value=null;importFallback.value=false;openExtractedDraft(0,true)
     flash(data.multi?`识别到 ${data.recipes.length} 道菜，将逐道核对保存`:'已从正文提取，请核对材料和步骤后保存')
   }catch(e){if(user.value===account){error.value=e.message;importFallback.value=true}}
   finally{if(user.value===account){busy.value=false;importStage.value=''}}
 }
-function openAiSettingsFromImport(){importer.value=false;openAiSettings()}
+function openAiSettingsFromImport(){if(busy.value)return;importer.value=false;openAiSettings()}
 async function completeImport(value){
   const account=user.value
   busy.value=true;error.value=''
@@ -288,7 +290,7 @@ async function save(value) {
     await load()
     if (user.value !== account) return
     if (wasQueued && extractedQueue.value.length) {
-      openExtractedDraft()
+      openExtractedDraft(0,true)
       flash('已保存，继续核对下一道「' + (editor.value.name || '未命名') + '」')
     } else if (wasDaily) {
       navigate('recipes')
@@ -474,9 +476,10 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
         <p v-if="recipes.length&&!filtered.length" class="empty">还没有匹配的食谱，换个词或导入一道新菜吧。</p>
       </template>
       <FridgeManager :account-id="user.id" v-if="page==='pantry'" :recipes="recipes" :selected="selected" :initial-view="pantryStart" @change="inventoryChanged" @detail="detail=$event" @select="toggle" @cook="beginCooking([$event])" @generated="setEditor($event);importMeta=null" @open-ai-settings="openAiSettings"/>
+      <ImportWorkspace v-if="importer" ref="importProgress" v-model:url="url" v-model:keyword="keyword" v-model:ai-prompt="aiPrompt" v-model:fallback-text="fallbackText" :busy="busy" :stage="importStage" :error="error" :fallback="importFallback" :capture-active="captureActive" @import-link="importLink" @search="searchImport" @generate="aiGenerate" @extract="extractPastedText" @open-ai-settings="openAiSettingsFromImport" @back="importer=false" @manual="importer=false;edit()"><template #queue><section v-if="extractedQueue.length" class="extract-queue"><strong>还有 {{extractedQueue.length}} 道正文提取草稿</strong><button v-for="(draft,index) in extractedQueue" :key="index" type="button" :disabled="busy" class="text-button" @click="openExtractedDraft(index)">{{draft.name||`第 ${index+2} 道菜`}} · 继续核对</button></section></template></ImportWorkspace>
       <MealPlan v-if="page==='meal-plan'" @goto-recipes="page='recipes'" @goto-shopping="page='shopping'"/>
       <CookingWorkspace v-if="page==='stove'" mode="stove" :journal="journal" :recipes="recipes" :pantry-count="have.length+staples.length" @browse="page='recipes'" @pantry="goPantry" @records="page='records'" @quest="page='today'" @start-recipe="beginCooking([$event])"/>
-      <CookingWorkspace v-if="page==='today'" mode="quest" :journal="journal" :recipes="recipes" :pantry-count="have.length+staples.length" @browse="page='recipes'" @pantry="goPantry" @records="page='records'" @enter-stove="page='stove'" @start-recipe="beginCooking([$event])"/>
+      <CookingWorkspace v-if="page==='today'" mode="quest" @open-ai-settings="openAiSettings" :journal="journal" :recipes="recipes" :pantry-count="have.length+staples.length" @browse="page='recipes'" @pantry="goPantry" @records="page='records'" @enter-stove="page='stove'" @start-recipe="beginCooking([$event])"/>
       <KitchenFootprints v-if="page==='records'" :journal="journal" :recipes="recipes" @browse="page='recipes'" @cook="openCooking"/>
       <div v-if="page==='menu'||page==='shopping'" class="shopping-flow-nav" aria-label="菜单与采购"><button :class="{chosen:page==='menu'}" @click="openMenu">本次菜单（{{selected.length}}）</button><button :class="{chosen:page==='shopping'}" @click="page='shopping'">采购清单</button></div>
       <MenuWorkspace :initial-tab="menuStart" v-if="page==='menu'" :recipes="recipes" :selected="selected" :busy="busy" :has-list="shopping.length>0" @toggle="toggle" @remove="removeSelected" @browse="page='recipes'" @match="goPantry" @generate="generate" @detail="detail=$event" @shopping="page='shopping'"/>
@@ -496,21 +499,6 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
   </template>
   <div v-if="notice" class="toast" role="status"><Check :size="17"/>{{notice}}</div>
   <div v-if="toast.message" class="toast app-toast" role="status"><Check :size="17"/>{{toast.message}}</div>
-  <div v-if="importer" class="overlay" @click.self="!busy&&(importer=false)"><section class="modal import-modal"><button class="close" @click="importer=false" :disabled="busy" aria-label="关闭"><X/></button><span class="modal-icon"><Link :size="27"/></span><div class="eyebrow">SAVE YOUR NEXT FAVORITE</div><h2>留住一道好味道</h2>
-    <Transition name="import-state">
-      <ImportProgress v-show="captureActive" ref="importProgress" :stage="importStage" />
-    </Transition>
-    <Transition name="import-state" mode="out-in">
-      <div v-if="!captureActive" key="import-entry" class="import-entry">
-        <section v-if="extractedQueue.length" class="extract-queue"><strong>还有 {{extractedQueue.length}} 道正文提取草稿</strong><button v-for="(draft,index) in extractedQueue" :key="index" type="button" class="text-button" @click="openExtractedDraft(index)">{{draft.name||`第 ${index+2} 道菜`}} · 继续核对</button></section>
-        <section v-if="importFallback" class="import-fallback"><strong>采集没有成功</strong><p class="import-error" role="alert">{{error}}</p><p>可以粘贴网页或笔记正文，让 AI 按原文整理；也可以按菜名生成一份待核对草稿。</p><label>粘贴食谱正文<textarea v-model="fallbackText" rows="5" maxlength="50000" placeholder="复制网页或小红书笔记里的菜名、食材和做法正文"/></label><button class="secondary wide" :disabled="busy||!fallbackText.trim()" @click="extractPastedText">{{busy?'正在整理正文…':'用 AI 整理粘贴的正文'}} <Sparkles :size="16"/></button><button class="text-button wide fallback-ai-link" type="button" @click="focusAiPrompt">按菜名改用 AI 生成一份待核对草稿</button><button v-if="error.includes('还没有配置 AI 接口')" class="text-button wide" type="button" @click="openAiSettingsFromImport">打开 AI 设置</button></section>
-        <form @submit.prevent="importLink"><label>链接或分享文案<textarea v-model="url" required rows="2" placeholder="粘贴豆果菜谱链接、小红书完整分享链接或 xhslink.com 短链"/></label><button class="primary wide" :disabled="busy||!url.trim()">提取食谱 <ArrowRight :size="17"/></button></form>
-        <form class="import-search" @submit.prevent="searchImport"><label>按菜名在豆果搜索<textarea v-model="keyword" required maxlength="30" rows="2" placeholder="例如：番茄炒蛋"/></label><button class="primary wide" :disabled="busy||!keyword.trim()">搜索豆果 <Search :size="17"/></button></form>
-        <form class="import-ai" @submit.prevent="aiGenerate"><label>让 AI 写一道菜<small>描述口味、人数或手边食材，AI 生成草稿后仍需你核对</small><textarea v-model="aiPrompt" required maxlength="120" rows="2" placeholder="例如：30 分钟能做完的两人份下饭菜"/></label><button class="primary wide" :disabled="busy||!aiPrompt.trim()">AI 生成食谱 <Sparkles :size="17"/></button></form>
-        <div v-if="error&&!importFallback" class="alert" role="alert">{{error}}</div><button class="text-button" @click="importer=false;edit()">也可以手动录入一道菜 <Pencil :size="14"/></button>
-      </div>
-    </Transition>
-  </section></div>
   <RecipeEditor v-if="editor" :key="`${importMeta?.index??'editor'}:${editorGeneration}`" :recipe="editor" :catalog="catalog" :busy="busy" :error="error" :search-meta="importMeta" @cancel="cancelEditor" @save="save" @complete="completeImport" @next="nextImport" @catalog-change="load" @manage-tags="tagManager=true"/>
   <RecipeDetail v-if="detail" :key="detail.id" :recipe="detail" :done="done" :selected="selected.includes(detail.id)" @close="detail=null" @edit="edit" @remove="remove" @toggle="toggle" @cook="beginCooking([$event])"/>
   <TagManager v-if="tagManager" :catalog="catalog" @close="tagManager=false" @changed="load"/>

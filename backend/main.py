@@ -121,9 +121,9 @@ def current_user(authorization: str = Header(default='')) -> dict:
 
 
 fridge.install(app, engine, current_user)
-cooking.install(app, engine, current_user)
+cooking.install(app, engine, current_user, lambda uid: ai_settings(uid))
 profile.install(app, engine, current_user)
-quests.install(app, engine, current_user)
+quests.install(app, engine, current_user, lambda uid: ai_settings(uid))
 
 
 @app.get('/api/health')

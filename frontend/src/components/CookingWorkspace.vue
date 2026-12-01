@@ -4,6 +4,7 @@ import { Camera, Check, Flame, ArrowRight, Trophy, RotateCcw, Sparkles, Plus, Sh
 import { effectiveDishes, recordPhoto, previousAttempt, buildChapterMap, pickBlindBox, buildCelebration } from '../cookingJournal.js'
 import { MEAL_SLOTS } from '../mealSlots.js'
 import { buildQuestView, allStages, stageById, stageForDish, starGoalsForDish, noteLength, starPips, rankTiers, rankLine, questAwards, hasAwards, cheerFor, formatElapsed, blindBoxOptions, elapsedSince, movePhotoToCover, parseStepDuration, RANK_RULE, QUEST_STAR_RULES, RANK_TIERS } from '../kitchenQuest.js'
+import { api } from '../recipeEditing.js'
 import CookingRecordDetail from './CookingRecordDetail.vue'
 import KitchenArtwork from './KitchenArtwork.vue'
 
@@ -13,7 +14,7 @@ const props = defineProps({
   recipes: { type: Array, default: () => [] },
   pantryCount: { type: Number, default: 0 }
 })
-const emit = defineEmits(['browse', 'pantry', 'recorded', 'records', 'start-recipe', 'quest', 'enter-stove'])
+const emit = defineEmits(['browse', 'pantry', 'recorded', 'records', 'start-recipe', 'quest', 'enter-stove', 'open-ai-settings'])
 
 const manual = ref('')
 const questScreen = ref('hub')
@@ -31,6 +32,42 @@ const localError = ref('')
 const blindBox = ref(null)
 const blindIndex = ref(0)
 const briefing = ref(null)
+const selectedChoice = ref('')
+const customRecipeId = ref('')
+const customName = ref('')
+const customIngredients = ref('')
+const customSteps = ref('')
+const assessment = ref(null)
+const assessmentError = ref('')
+const assessing = ref(false)
+const aiAvailable = ref(false)
+let assessmentGeneration = 0
+const choiceOptions = computed(() => briefing.value?.choices || [])
+const chosenDish = computed(() => choiceOptions.value.find(c => c.id === selectedChoice.value) || briefing.value)
+watch([selectedChoice, customRecipeId, customName, customIngredients, customSteps], () => {
+  assessmentGeneration++
+  assessment.value = null
+  assessmentError.value = ''
+})
+async function assessChoice() {
+  if (!briefing.value || assessing.value || !aiAvailable.value) return
+  const generation = ++assessmentGeneration
+  const stageId = briefing.value.id
+  assessing.value = true
+  assessmentError.value = ''
+  try {
+    const input = customRecipeId.value ? { recipe_id: Number(customRecipeId.value) } : {
+      candidate: { name: customName.value.trim(), ingredients: customIngredients.value.split('\n').map(name => name.trim()).filter(Boolean).map(row => { const [name, ...amount] = row.split('|'); return {name: name.trim(), amount: amount.join('|').trim() || '适量', kind: '食材'} }), steps: customSteps.value.split('\n').map(text => text.trim()).filter(Boolean).map(text => ({text})) }
+    }
+    const result = await api('/kitchen-quest/assessments', 'POST', {stage_id: stageId, ...input})
+    if (generation !== assessmentGeneration || briefing.value?.id !== stageId) return
+    assessment.value = result
+    if (!result.eligible) assessmentError.value = '难度不足本关要求，可换一道菜重新评估。'
+  } catch (error) {
+    if (generation === assessmentGeneration) assessmentError.value = error.message
+  } finally { assessing.value = false }
+}
+
 const showRules = ref(false)
 const showCollection = ref(false)
 const wasRevenge = ref(false)
@@ -437,15 +474,29 @@ async function abandonDraft() {
 
 function openBriefing(stage) {
   if (!stage || stage.unlocked === false) return
+  assessmentGeneration++
+  assessment.value = null
+  assessmentError.value = ''
+  selectedChoice.value = stage.choices?.[0]?.id || ''
+  customRecipeId.value = ''
+  customName.value = ''
+  customIngredients.value = ''
+  customSteps.value = ''
+  aiAvailable.value = Boolean(props.journal.quest?.free_choice_available)
   briefing.value = stage
+  api('/ai/settings').then(settings => {
+    if (briefing.value?.id === stage.id) aiAvailable.value = settings.configured
+  }).catch(() => {})
 }
 
 async function startBriefing() {
   const stage = briefing.value
   if (!stage) return
-  briefing.value = null
   if (questView.value.server && stage.id?.startsWith('s-')) {
-    await startSession({ quest_stage: stage.id })
+    if (selectedChoice.value === 'custom' && (!aiAvailable.value || !assessment.value?.eligible)) return
+    const source = selectedChoice.value === 'custom' ? {quest_assessment_id: assessment.value.id} : {quest_choice: selectedChoice.value || stage.id + '-default'}
+    const session = await startSession({ quest_stage: stage.id, ...source })
+    if (session) briefing.value = null
     return
   }
   if (stage.recipeId) {
@@ -512,7 +563,7 @@ const stageGoals = dish => starGoalsForDish(dish)
       <div class="kj-rank-hero-body">
         <div class="kj-rank-hero-top">
           <div>
-            <span class="kj-rank-kicker">赛季排位积分 · 只升不降</span>
+            <span class="kj-rank-kicker">赛季排位积分 · 放弃扣分</span>
             <div class="kj-rank-score-line">
               <b>{{ rank.points }}</b><span>分</span>
               <em>{{ rankLine(rank) }}</em>
@@ -693,14 +744,11 @@ const stageGoals = dish => starGoalsForDish(dish)
 
           <section class="kj-card kj-hub-sidecard">
             <div>
-              <span class="kj-tag">自由掌勺</span>
-              <h2>做了其他家常菜？</h2>
-              <p class="kj-muted">不限内置关卡，输入菜名即可补记一餐并累积厨龄与勇气积分。</p>
+              <span class="kj-tag">换一道菜闯关</span>
+              <h2>想做自己的拿手菜？</h2>
+              <p class="kj-muted">在关卡中选择自己的食谱，通过 AI 难度评估后即可替代内置菜计分。普通下厨和补记可在灶台、记录中继续使用。</p>
             </div>
-            <form class="kj-quick-manual-inline" @submit.prevent="startManual">
-              <input id="workspace-manual" v-model="manual" maxlength="80" required placeholder="输入菜名直接补记一餐" aria-label="补记一道做过的菜" />
-              <button class="kj-primary" :disabled="!manual.trim() || journal.finalizing"><Plus :size="15" /> 补记</button>
-            </form>
+            <button type="button" class="kj-soft-btn" :disabled="!nextQuest" @click="openBriefing(nextQuest?.stage)">选择关卡与菜谱 <ArrowRight :size="15" /></button>
           </section>
         </div>
       </template>
@@ -819,7 +867,7 @@ const stageGoals = dish => starGoalsForDish(dish)
           <div class="kj-confirm-pop" role="alertdialog" aria-modal="true" aria-labelledby="kj-abandon-title">
             <span class="kj-tag">放弃这一餐</span>
             <h3 id="kj-abandon-title">记录会撤回，不计入成长</h3>
-            <p class="kj-muted">已上传的过程照不会自动删除；这一步可以放心重来。</p>
+            <p class="kj-muted">{{ draft?.dishes?.some(dish => dish.quest_stage) ? '主动放弃闯关扣 1 分，每餐仅扣一次，最低 0 分，可能降星降段。' : '这餐不会计入完成记录，不额外扣分。' }}</p>
             <div class="kj-actions">
               <button type="button" class="kj-confirm-cancel" @click="abandonConfirm = false">继续做</button>
               <button type="button" class="kj-quiet-danger" :disabled="journal.finalizing" @click="abandonDraft">确定放弃</button>
@@ -1082,10 +1130,26 @@ const stageGoals = dish => starGoalsForDish(dish)
         <article class="kj-card kj-briefing" role="dialog" aria-modal="true" aria-labelledby="kj-brief-title">
           <button type="button" class="kj-icon-btn kj-modal-close" aria-label="关闭" @click="briefing = null"><X :size="18" /></button>
           <span class="kj-tag">{{ briefing.emoji }} 第 {{ briefing.chapter_number }} 章 · {{ briefing.chapter_title }}</span>
-          <h2 id="kj-brief-title">{{ briefing.name }}</h2>
-          <p class="kj-brief-story">{{ briefing.story || briefing.tip }}</p>
+          <h2 id="kj-brief-title">本关任选一道</h2>
+          <p class="kj-brief-story">完成任意一道都计入本关，星数取最好成绩。</p>
+          <div class="kj-choice-grid" role="group" aria-label="本关候选菜">
+            <button v-for="choice in choiceOptions" :key="choice.id" type="button" :aria-pressed="selectedChoice === choice.id" :class="['kj-choice', {'is-selected': selectedChoice === choice.id}]" :disabled="assessing || journal.finalizing" @click="selectedChoice = choice.id">
+              <img v-if="choice.cover" :src="choice.cover" alt="" /><span v-else class="kj-choice-emoji">{{ choice.emoji }}</span>
+              <strong>{{ choice.name }}</strong><small>约 {{ choice.minutes }} 分钟</small>
+            </button>
+          </div>
+          <button class="kj-custom-toggle" type="button" :disabled="!aiAvailable || assessing || journal.finalizing" :aria-pressed="selectedChoice === 'custom'" @click="selectedChoice = selectedChoice === 'custom' ? choiceOptions[0]?.id : 'custom'">用自己的菜谱替代 · AI 难度评估</button>
+          <p v-if="!aiAvailable" class="kj-muted">配置 AI 接口后，可评估自己的菜谱；当前请选择内置菜。<button type="button" class="text-button" @click="briefing = null; emit('open-ai-settings')">打开 AI 设置</button></p>
+          <section v-if="selectedChoice === 'custom'" class="kj-custom-form">
+            <label>已有食谱<select v-model="customRecipeId" :disabled="assessing"><option value="">填写其他菜谱</option><option v-for="recipe in recipes" :key="recipe.id" :value="String(recipe.id)">{{ recipe.name }}</option></select></label>
+            <template v-if="!customRecipeId"><label>菜名<input v-model="customName" maxlength="80" :disabled="assessing" placeholder="输入完整菜名" /></label><label>食材与用量<textarea v-model="customIngredients" rows="3" maxlength="12000" :disabled="assessing" placeholder="每行一种，例如：鸡蛋 | 2 个" /></label><label>具体做法<textarea v-model="customSteps" rows="4" maxlength="30000" :disabled="assessing" placeholder="每行一步，写清火候、时间与操作" /></label></template>
+            <button type="button" class="kj-soft-btn" :disabled="assessing || (!customRecipeId && (!customName.trim() || !customIngredients.trim() || !customSteps.trim()))" @click="assessChoice">{{ assessing ? '正在评估难度…' : '评估这道菜' }}</button>
+            <p v-if="assessment" class="kj-muted">AI 难度 {{ '★'.repeat(assessment.difficulty) }} · 本关要求 {{ '★'.repeat(briefing.difficulty) }}<br />{{ assessment.reason }}</p>
+            <p v-if="assessmentError" role="alert" class="kj-assessment-error">{{ assessmentError }}</p>
+          </section>
+          <details v-else class="kj-choice-detail"><summary>{{ chosenDish?.name }} · 查看食材与步骤</summary><p>{{ chosenDish?.tip }}</p><ul><li v-for="item in chosenDish?.ingredients" :key="item.id">{{ item.name }} {{ item.amount }}</li></ul><ol><li v-for="step in chosenDish?.steps" :key="step.id">{{ step.text }}</li></ol></details>
           <div class="kj-brief-facts">
-            <span><Clock :size="14" /> 约 {{ briefing.minutes }} 分钟</span>
+            <span><Clock :size="14" /> 约 {{ chosenDish?.minutes || briefing.minutes }} 分钟</span>
             <span><Star :size="14" /> 难度 {{ '★'.repeat(briefing.difficulty || 1) }}</span>
             <span><Trophy :size="14" /> 最高 {{ briefing.stars || 0 }}/3 星</span>
           </div>
@@ -1101,7 +1165,7 @@ const stageGoals = dish => starGoalsForDish(dish)
               @click="chooseSlot(slot.id)"
             ><Check v-if="slotFlash === slot.id" :size="12" /> {{ slot.label }}</button>
           </div>
-          <h3>本关目标</h3>
+          <details class="kj-choice-detail"><summary>三星目标与秘籍</summary>
           <ul class="kj-goal-list">
             <li v-for="rule in QUEST_STAR_RULES" :key="rule.id">
               <span class="kj-goal-dot"></span>
@@ -1109,10 +1173,12 @@ const stageGoals = dish => starGoalsForDish(dish)
             </li>
           </ul>
           <p v-if="briefing.secret_unlocked" class="kj-secret-hint"><BookOpen :size="14" /> 已解锁秘籍：{{ briefing.secret }}</p>
-          <p v-else class="kj-muted">做到 3 星，会解锁这道菜的独门秘籍。</p>
+          <p v-else class="kj-muted">做到 3 星，会解锁本关秘籍。</p></details>
+          <p class="kj-muted">开火后主动放弃扣 1 分，最低 0 分，可能降星降段；关闭此说明不扣分。</p>
+          <p v-if="localError" class="kj-assessment-error" role="alert">{{ localError }}</p>
           <div class="kj-actions">
             <button type="button" @click="briefing = null">再想想</button>
-            <button type="button" class="kj-primary" :disabled="journal.finalizing" @click="startBriefing"><Flame :size="15" /> 开火，开始闯关</button>
+            <button type="button" class="kj-primary" :disabled="journal.finalizing || assessing || (selectedChoice === 'custom' && (!aiAvailable || !assessment?.eligible))" @click="startBriefing"><Flame :size="15" /> 开火，开始闯关</button>
           </div>
         </article>
       </div>
@@ -1186,6 +1252,8 @@ const stageGoals = dish => starGoalsForDish(dish)
 </template>
 
 <style scoped>
+.kj-choice-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 12px}.kj-choice{min-width:0;display:flex;align-items:center;flex-direction:column;gap:7px;padding:10px!important;border:1px solid var(--line,#e4dfd5)!important;border-radius:14px!important;background:var(--paper,#fffdf8)!important;color:inherit}.kj-choice.is-selected{border-color:#c6603d!important;box-shadow:0 0 0 2px #c6603d33}.kj-choice img{width:100%;height:76px;object-fit:cover;border-radius:9px}.kj-choice-emoji{height:76px;display:grid;place-items:center;font-size:36px}.kj-choice strong{font-size:14px;text-wrap:balance}.kj-choice small{font-size:12px;opacity:.7}.kj-custom-toggle{width:100%;padding:12px;border-radius:10px;border:1px solid #d9d6cb;background:#f5f2e9;color:inherit}.kj-custom-toggle[aria-pressed=true]{border-color:#c6603d}.kj-custom-toggle:disabled{opacity:.55;cursor:not-allowed}.kj-custom-form{display:grid;gap:12px;padding:16px 0}.kj-custom-form label{display:grid;gap:6px;font-size:13px}.kj-custom-form input,.kj-custom-form select,.kj-custom-form textarea{width:100%;min-width:0;padding:10px;border:1px solid #d9d6cb;border-radius:9px;background:#fff;color:#193d32;font:inherit;box-sizing:border-box}.kj-choice-detail{margin:14px 0;font-size:13px;line-height:1.7}.kj-choice-detail summary{cursor:pointer;font-weight:600}.kj-choice-detail ul{display:flex;gap:8px 20px;flex-wrap:wrap;padding-left:18px}.kj-choice-detail ol{padding-left:22px}.kj-assessment-error{color:#b0442b;font-size:13px;line-height:1.6}@media(max-width:480px){.kj-choice-grid{gap:7px}.kj-choice{padding:8px 5px!important}.kj-choice strong{font-size:12px}.kj-choice img,.kj-choice-emoji{height:58px}}
+
 .craft-cook-rhythm {
   display: grid;
   grid-template-columns: clamp(54px, 16vw, 88px) minmax(0, 1fr);

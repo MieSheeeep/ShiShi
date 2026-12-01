@@ -16,7 +16,7 @@ export const RANK_TIERS = [
   { id: 'king', title: '王者', min: 33 }
 ]
 
-export const RANK_RULE = '每完成一餐、其中有做成的菜 +1 分；整餐都标为「还想再练」，每累计 3 餐 +1 分；每集满 6 颗闯关星 +1 分。段位只升不降，新赛季重新起跑。'
+export const RANK_RULE = '每完成一餐、其中有做成的菜 +1 分；整餐都标为「还想再练」，每累计 3 餐 +1 分；每集满 6 颗闯关星 +1 分。主动放弃已开始的闯关每餐扣 1 分，最低 0 分，允许降星降段。自由菜须先通过 AI 难度评估才能计分。'
 
 const emptyTotals = () => ({
   stars: 0, max_stars: 27, cleared: 0, stages: 9, chapters_completed: 0, chapters: 3,
@@ -82,7 +82,7 @@ export function stageById(view, id) {
 }
 
 export function stageForDish(view, dish) {
-  if (!dish) return null
+  if (!dish || dish.quest_eligible === false) return null
   const stages = allStages(view)
   if (dish.quest_stage) {
     const exact = stages.find(stage => stage.id === dish.quest_stage)
