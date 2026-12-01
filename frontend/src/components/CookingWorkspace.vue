@@ -945,6 +945,7 @@ const stageGoals = dish => starGoalsForDish(dish)
 
         <Transition :name="stepDir > 0 ? 'kj-step-next' : 'kj-step-prev'" mode="out-in">
           <article :key="`${activeDish.id}:${currentStep?.id || 'free'}`" class="kj-card kj-step-stage">
+            <div class="kj-step-content" tabindex="0" aria-label="当前步骤内容">
             <template v-if="currentStep">
               <p class="kj-step-text">{{ currentStep.text }}</p>
               <div v-if="stepDuration" class="kj-timer-row">
@@ -960,6 +961,7 @@ const stageGoals = dish => starGoalsForDish(dish)
               </div>
             </template>
             <p v-else class="kj-step-text">这道菜没有预设步骤，按自己的节奏来，做完直接点「出锅」拍成品照吧。</p>
+            </div>
 
             <!-- Process Photo Capture -->
             <div class="kj-process-cam">
@@ -1252,6 +1254,93 @@ const stageGoals = dish => starGoalsForDish(dish)
 </template>
 
 <style scoped>
+/* Keep the working surface independent of intrinsic text size and phase rails. */
+.kj.kj-workspace .kj-cook-flow {
+  --cook-stage-height: clamp(280px, 44dvh, 420px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: 1080px;
+  min-width: 0;
+  gap: 14px;
+  margin-inline: auto;
+}
+.kj.kj-workspace .kj-cook-flow > * {
+  min-width: 0;
+  max-width: 100%;
+  width: auto;
+  float: none;
+  margin-bottom: 0;
+  box-sizing: border-box;
+}
+.kj.kj-workspace .kj-cook-flow > :is(.craft-cook-prep, .kj-quest-banner),
+.kj.kj-workspace .kj-cook-flow:has(> :is(.craft-cook-prep, .kj-quest-banner)) > * {
+  width: auto;
+  float: none;
+}
+.kj-cook-flow :is(.kj-card, .kj-cook-main, .kj-finish, .kj-steps label > div) { min-width: 0; }
+.kj-cook-flow :is(.kj-step-text, .kj-steps, .kj-photo-drop, h2, textarea) { overflow-wrap: anywhere; }
+.kj.kj-workspace .kj-cook-topbar { flex-wrap: wrap; }
+.kj.kj-workspace .kj-cook-title { flex: 1 1 180px; }
+.kj.kj-workspace .kj-cook-topbar .kj-cook-switch { position: static; transform: none; }
+.kj.kj-workspace .kj-cook-switch .kj-mode-btn { min-height: 44px !important; }
+.kj.kj-workspace .kj-step-stage {
+  height: var(--cook-stage-height);
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 20px;
+}
+.kj-step-content {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior-y: contain;
+  padding-inline-end: 6px;
+}
+.kj-step-content > :first-child { margin-top: 0; }
+.kj-step-content:focus-visible { outline: 2px solid var(--kj-olive); outline-offset: -2px; }
+.kj-step-content :is(.kj-timer-row, .kj-stage-imgs) { margin-top: 14px; }
+.kj-stage-imgs img { max-width: 100%; }
+.kj-process-cam { min-width: 0; max-height: 124px; overflow-y: auto; }
+.kj-cam-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.kj-cook-flow :is(.kj-cam-btn, .kj-timer-pill) { max-width: 100%; white-space: normal; }
+.kj.kj-workspace .craft-cook-prep[open] {
+  height: var(--cook-stage-height);
+  max-height: none;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.kj.kj-workspace .craft-cook-prep summary { min-height: 44px; flex-wrap: wrap; }
+.kj.kj-workspace .craft-cook-prep li label { min-height: 44px; }
+.kj.kj-workspace .kj-finish {
+  grid-template-columns: minmax(0, 1fr);
+}
+.kj.kj-workspace .kj-finish > :is(article, .kj-session-head, .kj-finish-foot) { grid-area: auto; }
+.kj.kj-workspace .kj-cook-main > .kj-card {
+  max-height: max(320px, 65dvh);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+@media (min-width: 768px) {
+  .kj.kj-workspace .craft-cook-prep ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+  .kj.kj-workspace .craft-cook-prep li { min-width: 0; }
+  .kj.kj-workspace .kj-finish { grid-template-columns: minmax(0, 1fr) minmax(240px, .45fr); align-items: start; }
+  .kj.kj-workspace .kj-finish > article { grid-column: 1; }
+  .kj.kj-workspace .kj-finish > .kj-session-head { grid-column: 1 / -1; }
+  .kj.kj-workspace .kj-finish > .kj-finish-foot { grid-area: 2 / 2; }
+}
+@media (max-width: 600px) {
+  .kj.kj-workspace .kj-step-stage { padding: 16px; }
+  .kj.kj-workspace .kj-cook-topbar { gap: 8px; }
+  .kj.kj-workspace .kj-cook-topbar .kj-cook-switch { order: 3; width: 100%; justify-content: center; }
+  .kj.kj-workspace .kj-cook-title { flex-basis: 120px; }
+  .kj.kj-workspace .kj-finish .kj-form-row { grid-template-columns: minmax(0, 1fr); }
+}
+
 .kj-choice-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 12px}.kj-choice{min-width:0;display:flex;align-items:center;flex-direction:column;gap:7px;padding:10px!important;border:1px solid var(--line,#e4dfd5)!important;border-radius:14px!important;background:var(--paper,#fffdf8)!important;color:inherit}.kj-choice.is-selected{border-color:#c6603d!important;box-shadow:0 0 0 2px #c6603d33}.kj-choice img{width:100%;height:76px;object-fit:cover;border-radius:9px}.kj-choice-emoji{height:76px;display:grid;place-items:center;font-size:36px}.kj-choice strong{font-size:14px;text-wrap:balance}.kj-choice small{font-size:12px;opacity:.7}.kj-custom-toggle{width:100%;padding:12px;border-radius:10px;border:1px solid #d9d6cb;background:#f5f2e9;color:inherit}.kj-custom-toggle[aria-pressed=true]{border-color:#c6603d}.kj-custom-toggle:disabled{opacity:.55;cursor:not-allowed}.kj-custom-form{display:grid;gap:12px;padding:16px 0}.kj-custom-form label{display:grid;gap:6px;font-size:13px}.kj-custom-form input,.kj-custom-form select,.kj-custom-form textarea{width:100%;min-width:0;padding:10px;border:1px solid #d9d6cb;border-radius:9px;background:#fff;color:#193d32;font:inherit;box-sizing:border-box}.kj-choice-detail{margin:14px 0;font-size:13px;line-height:1.7}.kj-choice-detail summary{cursor:pointer;font-weight:600}.kj-choice-detail ul{display:flex;gap:8px 20px;flex-wrap:wrap;padding-left:18px}.kj-choice-detail ol{padding-left:22px}.kj-assessment-error{color:#b0442b;font-size:13px;line-height:1.6}@media(max-width:480px){.kj-choice-grid{gap:7px}.kj-choice{padding:8px 5px!important}.kj-choice strong{font-size:12px}.kj-choice img,.kj-choice-emoji{height:58px}}
 
 .craft-cook-rhythm {

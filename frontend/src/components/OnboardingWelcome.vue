@@ -8,6 +8,7 @@ import KitchenArtwork from './KitchenArtwork.vue'
 
 const props = defineProps({
   existingNames: { type: Array, default: () => [] },
+  initialNickname: { type: String, default: '' },
   mealPlanEnabled: { type: Boolean, default: false },
   menuEnabled: { type: Boolean, default: false },
 })
@@ -36,7 +37,7 @@ const direction = ref('forward')
 const title = ref(null)
 const panel = ref(null)
 const dialog = ref(null)
-const nickname = ref('')
+const nickname = ref(props.initialNickname)
 const stage = ref('')
 const flavors = ref([])
 const picked = ref([])
@@ -51,7 +52,7 @@ const loaded = ref(false)
 const readError = ref('')
 const saveError = ref('')
 const saving = ref(false)
-let savedNickname = ''
+let savedNickname = props.initialNickname
 let importedCount = 0
 const importedRecipes = []
 let previousFocus

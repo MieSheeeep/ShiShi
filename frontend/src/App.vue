@@ -21,6 +21,7 @@ import ChefEmblem from './components/ChefEmblem.vue'
 import CraftLoader from './components/CraftLoader.vue'
 import KitchenArtwork from './components/KitchenArtwork.vue'
 import ImportWorkspace from './components/ImportWorkspace.vue'
+import AppDialog from './components/AppDialog.vue'
 import MealPlan from './components/MealPlan.vue'
 import { loadOnboarding, saveOnboarding, markWelcomeDone, shouldShowPageGuide, markPageSeen, muteAllGuides, resetOnboarding } from './onboarding'
 import { menuRecipes, restoreMenu, saveMenu } from './menuSelection'
@@ -35,7 +36,19 @@ function readHashPage() {
 }
 const page=ref(readHashPage()), recipes=ref([]), query=ref(''), activeTags=ref([]), catalog=ref({groups:[],tags:[]}), tagManager=ref(false), selected=ref([]), detail=ref(null), editor=ref(null), editorGeneration=ref(0), queuedEditor=ref(false), url=ref(''), keyword=ref(''), aiPrompt=ref(''), fallbackText=ref(''), extractedQueue=ref([]), importMeta=ref(null), importStage=ref(''), captureActive=ref(false), importFallback=ref(false), importProgress=ref(null), busy=ref(false), notice=ref(''), error=ref(''), shopping=ref([]), have=ref([]), staples=ref([]), pantryStart=ref('inventory'), done=ref({}), barClosed=ref(false)
 const sidebarCollapsed = ref(false)
-const importer = computed({ get: () => page.value === 'imports', set: open => { if (open) page.value = 'imports'; else if (page.value === 'imports') page.value = 'recipes' } })
+const importModal = ref(false), importOrigin = ref(page.value === 'imports' ? 'page' : 'modal')
+const importer = computed({
+  get: () => importModal.value || page.value === 'imports',
+  set: open => {
+    if (open) {
+      if (importOrigin.value === 'page') page.value = 'imports'
+      else importModal.value = true
+    } else {
+      importModal.value = false
+      if (page.value === 'imports') page.value = 'recipes'
+    }
+  }
+})
 const topbarSidebarToggle = ref(null)
 try { sidebarCollapsed.value = localStorage.getItem('shishi-sidebar-collapsed') === '1' } catch {}
 function toggleSidebar() {
@@ -71,10 +84,10 @@ const accountOpen=ref(false), accountTab=ref('account'), aiDishes=ref([]), aiBus
 const accountPopoverOpen = ref(false)
 const accountProfile = ref(null), accountTrigger = ref(null)
 const user=ref(null), authReady=ref(false), avatarUrl=ref(''), nickname=ref('')
-const demoAccount=ref(false), demoStatusReady=ref(false)
+const demoAccount=ref(false), demoStatusReady=ref(false), onboardingReplay=ref(false)
 let accountEpoch=0
 const onboarding=ref(loadOnboarding()), welcomeOpen=ref(false), newAccount=ref(false), recipesReady=ref(false)
-const showPageGuide=computed(()=>Boolean(user.value&&demoStatusReady.value&&!demoAccount.value&&!welcomeOpen.value&&!accountOpen.value&&!importer.value&&!editor.value&&!detail.value&&!tagManager.value&&shouldShowPageGuide(onboarding.value,page.value)))
+const showPageGuide=computed(()=>Boolean(user.value&&demoStatusReady.value&&(!demoAccount.value||onboardingReplay.value)&&!welcomeOpen.value&&!accountOpen.value&&!importer.value&&!editor.value&&!detail.value&&!tagManager.value&&shouldShowPageGuide(onboarding.value,page.value)))
 const recipeNames=computed(()=>recipes.value.map(r=>r.name))
 const draftDishName = computed(() => {
   const draft = journal.draft
@@ -106,7 +119,7 @@ async function completeWelcome(data){
 }
 function dismissPageGuide(){syncOnboarding(markPageSeen(onboarding.value,page.value))}
 function mutePageGuides(){syncOnboarding(muteAllGuides(onboarding.value))}
-function replayOnboarding(){if(!user.value||demoAccount.value)return;accountPopoverOpen.value=false;onboarding.value=resetOnboarding(user.value.id);accountOpen.value=false;welcomeOpen.value=true}
+function replayOnboarding(){if(!user.value)return;accountPopoverOpen.value=false;accountOpen.value=false;onboardingReplay.value=true;importer.value=false;page.value='recipes';onboarding.value=resetOnboarding(user.value.id);welcomeOpen.value=true}
 const DEFAULT_NAV_PREFS = { pantry: true, 'meal-plan': false, menu: false, imports: false, stove: true, today: true, records: true, dailyFeature: true }
 function loadNavPrefs() {
   try {
@@ -145,7 +158,7 @@ const selectionPage = computed(() => page.value === 'recipes' || page.value === 
 const hasSelection = computed(() => selectionPage.value && selected.value.length > 0 && !managing.value)
 const showCookingPill = computed(() => journal.draft && page.value !== 'stove' && page.value !== 'recipes')
 watch(page,(value)=>{window.scrollTo({top:0});if(value==='records')journal.loadRecords({page:1,state:'completed',month:'',dish_key:''}).catch(()=>{})})
-function navigate(value){if(importer.value&&busy.value){window.history.replaceState(window.history.state,'','#/imports');return}if(value==='menu')menuStart.value='choose';page.value=value;error.value='';if(value==='pantry')pantryStart.value='inventory'}
+function navigate(value){if(importer.value&&busy.value){window.history.replaceState(window.history.state,'','#/'+page.value);return}importModal.value=false;if(value==='imports')importOrigin.value='page';if(value==='menu')menuStart.value='choose';page.value=value;error.value='';if(value==='pantry')pantryStart.value='inventory'}
 function openCooking(){if(user.value&&journal.accountId===user.value.id&&journal.draft)page.value='stove'}
 async function beginCooking(ids){
   if(cookingBusy.value||!user.value)return
@@ -197,7 +210,7 @@ async function start(){
 function setAvatar(value){avatarUrl.value=value||''}
 function setNickname(value){nickname.value=value||''}
 function inventoryChanged(settings){have.value=settings.ingredients;staples.value=settings.staples;aiDishes.value=[]}
-function leave(){accountEpoch++;demoAccount.value=false;demoStatusReady.value=false;navPrefs.value=loadNavPrefs();deleteTarget.value=null;deleteBusy.value=false;deleteError.value='';busy.value=false;accountPopoverOpen.value=false;journal.reset();journalStarting.value=false;user.value=null;pantryStart.value='inventory';recipes.value=[];catalog.value={groups:[],tags:[]};shopping.value=[];selected.value=[];done.value={};managing.value=false;picked.value=[];deleteConfirm.value=false;showMenu.value=false;detail.value=null;editor.value=null;queuedEditor.value=false;extractedQueue.value=[];importMeta.value=null;tagManager.value=false;importer.value=false;resetImportFeedback();captureActive.value=false;url.value='';keyword.value='';aiPrompt.value='';fallbackText.value='';clearTimeout(highlightTimer.value);highlightRecipeId.value=null;highlightAfterSave.value=false;have.value=[];staples.value=[];error.value='';activeTags.value=[];query.value='';listPage.value=1;barClosed.value=false;accountOpen.value=false;aiDishes.value=[];aiError.value='';avatarUrl.value='';nickname.value='';welcomeOpen.value=false;onboarding.value={welcomeDone:true,seenPages:[],guidesMuted:false}}
+function leave(){accountEpoch++;onboardingReplay.value=false;importModal.value=false;importOrigin.value='modal';demoAccount.value=false;demoStatusReady.value=false;navPrefs.value=loadNavPrefs();deleteTarget.value=null;deleteBusy.value=false;deleteError.value='';busy.value=false;accountPopoverOpen.value=false;journal.reset();journalStarting.value=false;user.value=null;pantryStart.value='inventory';recipes.value=[];catalog.value={groups:[],tags:[]};shopping.value=[];selected.value=[];done.value={};managing.value=false;picked.value=[];deleteConfirm.value=false;showMenu.value=false;detail.value=null;editor.value=null;queuedEditor.value=false;extractedQueue.value=[];importMeta.value=null;tagManager.value=false;importer.value=false;resetImportFeedback();captureActive.value=false;url.value='';keyword.value='';aiPrompt.value='';fallbackText.value='';clearTimeout(highlightTimer.value);highlightRecipeId.value=null;highlightAfterSave.value=false;have.value=[];staples.value=[];error.value='';activeTags.value=[];query.value='';listPage.value=1;barClosed.value=false;accountOpen.value=false;aiDishes.value=[];aiError.value='';avatarUrl.value='';nickname.value='';welcomeOpen.value=false;onboarding.value={welcomeDone:true,seenPages:[],guidesMuted:false}}
 async function authenticated(data){
   leave()
   user.value=data.user
@@ -238,7 +251,7 @@ async function focusSavedRecipe(recipeId){
   highlightTimer.value=setTimeout(()=>{if(highlightRecipeId.value===recipeId)highlightRecipeId.value=null},4500)
 }
 function resetImportFeedback(){error.value='';importStage.value='';importFallback.value=false}
-function openImporter(){if(busy.value)return;resetImportFeedback();captureActive.value=false;importer.value=true}
+function openImporter(){if(busy.value)return;importOrigin.value='modal';resetImportFeedback();captureActive.value=false;importer.value=true}
 function openExtractedDraft(index=0,fromResponse=false){if(busy.value&&!fromResponse)return;setEditor(extractedQueue.value.splice(index,1)[0],true);importer.value=false;error.value=''}
 function cancelEditor(){highlightAfterSave.value=false;if(queuedEditor.value&&editor.value)extractedQueue.value.unshift(editor.value);editor.value=null;queuedEditor.value=false;importMeta.value=null;if(extractedQueue.value.length){importer.value=true;importFallback.value=false}}
 function focusAiPrompt(){document.querySelector('.import-ai textarea')?.focus()}
@@ -402,7 +415,7 @@ function handleAccountShortcut(event) {
     accountTrigger.value?.focus()
   } else if (event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && event.key === ',') {
     event.preventDefault()
-    if (!event.repeat) openAccount()
+    if (!event.repeat && !document.querySelector('dialog[open]')) openAccount()
   } else if (user.value && window.matchMedia('(min-width: 1024px)').matches &&
     event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && event.key.toLowerCase() === 'b') {
     event.preventDefault()
@@ -501,7 +514,9 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
         <p v-if="recipes.length&&!filtered.length" class="empty">还没有匹配的食谱，换个词或导入一道新菜吧。</p>
       </template>
       <FridgeManager :account-id="user.id" v-if="page==='pantry'" :recipes="recipes" :selected="selected" :initial-view="pantryStart" @change="inventoryChanged" @detail="detail=$event" @select="toggle" @cook="beginCooking([$event])" @generated="setEditor($event);importMeta=null" @open-ai-settings="openAiSettings"/>
-      <ImportWorkspace v-if="importer" ref="importProgress" v-model:url="url" v-model:keyword="keyword" v-model:ai-prompt="aiPrompt" v-model:fallback-text="fallbackText" :busy="busy" :stage="importStage" :error="error" :fallback="importFallback" :capture-active="captureActive" @import-link="importLink" @search="searchImport" @generate="aiGenerate" @extract="extractPastedText" @open-ai-settings="openAiSettingsFromImport" @back="importer=false" @manual="importer=false;edit()"><template #queue><section v-if="extractedQueue.length" class="extract-queue"><strong>还有 {{extractedQueue.length}} 道正文提取草稿</strong><button v-for="(draft,index) in extractedQueue" :key="index" type="button" :disabled="busy" class="text-button" @click="openExtractedDraft(index)">{{draft.name||`第 ${index+2} 道菜`}} · 继续核对</button></section></template></ImportWorkspace>
+      <component :is="importModal ? AppDialog : 'div'" v-if="importer" :busy="importModal ? busy : undefined" :title-id="importModal ? 'import-workspace-title' : undefined" :size="importModal ? 'wide' : undefined" @close="importer=false">
+      <ImportWorkspace :compact="importModal" ref="importProgress" v-model:url="url" v-model:keyword="keyword" v-model:ai-prompt="aiPrompt" v-model:fallback-text="fallbackText" :busy="busy" :stage="importStage" :error="error" :fallback="importFallback" :capture-active="captureActive" @import-link="importLink" @search="searchImport" @generate="aiGenerate" @extract="extractPastedText" @open-ai-settings="openAiSettingsFromImport" @back="importer=false" @manual="importer=false;edit()"><template #queue><section v-if="extractedQueue.length" class="extract-queue"><strong>还有 {{extractedQueue.length}} 道正文提取草稿</strong><button v-for="(draft,index) in extractedQueue" :key="index" type="button" :disabled="busy" class="text-button" @click="openExtractedDraft(index)">{{draft.name||`第 ${index+2} 道菜`}} · 继续核对</button></section></template></ImportWorkspace>
+      </component>
       <MealPlan v-if="page==='meal-plan'" @goto-recipes="page='recipes'" @goto-shopping="page='shopping'"/>
       <CookingWorkspace v-if="page==='stove'" mode="stove" :journal="journal" :recipes="recipes" :pantry-count="have.length+staples.length" @browse="page='recipes'" @pantry="goPantry" @records="page='records'" @quest="page='today'" @start-recipe="beginCooking([$event])"/>
       <CookingWorkspace v-if="page==='today'" mode="quest" @open-ai-settings="openAiSettings" :journal="journal" :recipes="recipes" :pantry-count="have.length+staples.length" @browse="page='recipes'" @pantry="goPantry" @records="page='records'" @enter-stove="page='stove'" @start-recipe="beginCooking([$event])"/>
@@ -528,7 +543,7 @@ function exportList(){const text=buyList.value.map(i=>`${i.checked?'☑':'☐'} 
   <RecipeDetail v-if="detail" :key="detail.id" :recipe="detail" :done="done" :selected="selected.includes(detail.id)" @close="detail=null" @edit="edit" @remove="remove" @toggle="toggle" @cook="beginCooking([$event])"/>
   <TagManager v-if="tagManager" :catalog="catalog" @close="tagManager=false" @changed="load"/>
   <AccountPanel v-if="accountOpen" :username="user.username" :nickname="nickname" :avatar="avatarUrl" :level="journal.summary.level" :meals="journal.summary.meals" :initial-tab="accountTab" :nav-prefs="navPrefs" @close="accountOpen=false" @logout="signOut" @avatar-changed="setAvatar" @nickname-changed="setNickname" @replay-onboarding="replayOnboarding" @toggle-nav-pref="updateNavPref" @reset-nav-prefs="resetNavPrefs"/>
-  <OnboardingWelcome v-if="welcomeOpen&&demoStatusReady&&!demoAccount" :existing-names="recipeNames" :meal-plan-enabled="navPrefs['meal-plan']" :menu-enabled="navPrefs.menu"
+  <OnboardingWelcome v-if="welcomeOpen&&demoStatusReady&&(!demoAccount||onboardingReplay)" :initial-nickname="nickname" :existing-names="recipeNames" :meal-plan-enabled="navPrefs['meal-plan']" :menu-enabled="navPrefs.menu"
     @close="closeWelcome" @completed="completeWelcome" @imported="completeWelcome"/>
   <ConfirmDialog v-if="deleteTarget" title="删除食谱"
     :message="`确定删除「${deleteTarget.name}」吗？删除后无法恢复。`"

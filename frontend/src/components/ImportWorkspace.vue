@@ -5,6 +5,7 @@ import ImportProgress from './ImportProgress.vue'
 
 const props = defineProps({
   busy: Boolean,
+  compact: Boolean,
   stage: { type: String, default: '' },
   error: { type: String, default: '' },
   fallback: Boolean,
@@ -44,14 +45,14 @@ defineExpose({ finish, fail })
 </script>
 
 <template>
-  <section class="import-workspace" aria-labelledby="import-workspace-title" :aria-busy="busy">
+  <section class="import-workspace" :class="{ 'is-compact': compact }" aria-labelledby="import-workspace-title" :aria-busy="busy">
     <header class="workspace-heading">
       <div>
         <div class="eyebrow">SAVE YOUR NEXT FAVORITE</div>
         <h1 id="import-workspace-title">留住一道好味道<span>。</span></h1>
         <p>收藏看到的食谱，或从一个想法开始。整理成草稿后，再核对保存。</p>
       </div>
-      <button class="secondary workspace-back" type="button" :disabled="busy" @click="emit('back')"><ArrowLeft :size="15" />返回食谱</button>
+      <button v-if="!compact" class="secondary workspace-back" type="button" :disabled="busy" @click="emit('back')"><ArrowLeft :size="15" />返回食谱</button>
     </header>
 
     <div class="workspace-layout">
@@ -75,7 +76,8 @@ defineExpose({ finish, fail })
               </div>
             </section>
             <div v-if="error" class="alert workspace-error" role="alert">{{ error }}</div>
-            <form v-show="method === 'link'" id="import-panel-link" role="tabpanel" aria-labelledby="import-tab-link" @submit.prevent="!busy && emit('import-link')">
+            <div class="workspace-panels">
+            <form :class="{ 'is-active': method === 'link' }" :inert="method !== 'link'" :aria-hidden="method !== 'link'" id="import-panel-link" role="tabpanel" aria-labelledby="import-tab-link" @submit.prevent="!busy && emit('import-link')">
               <h2>把喜欢的食谱带回来</h2>
               <p class="method-hint">支持豆果菜谱链接、小红书完整分享链接与 xhslink.com 短链。</p>
               <label for="import-url">链接或分享文案</label>
@@ -83,7 +85,7 @@ defineExpose({ finish, fail })
               <p class="field-note">小红书采集可能受登录状态或访问限制影响；失败后可粘贴正文继续。</p>
               <button class="primary wide" :disabled="busy || !url.trim()">{{ busy ? '正在提取…' : '提取食谱' }}<ArrowRight :size="17" /></button>
             </form>
-            <form v-show="method === 'search'" id="import-panel-search" role="tabpanel" aria-labelledby="import-tab-search" @submit.prevent="!busy && emit('search')">
+            <form :class="{ 'is-active': method === 'search' }" :inert="method !== 'search'" :aria-hidden="method !== 'search'" id="import-panel-search" role="tabpanel" aria-labelledby="import-tab-search" @submit.prevent="!busy && emit('search')">
               <h2>想做什么，搜一道看看</h2>
               <p class="method-hint">按菜名在豆果搜索，打开一份待核对的食谱草稿。</p>
               <label for="import-keyword">菜名</label>
@@ -91,7 +93,7 @@ defineExpose({ finish, fail })
               <p class="field-note">仅搜索豆果；已收藏的结果会自动跳过，可在核对页换一道。</p>
               <button class="primary wide" :disabled="busy || !keyword.trim()">{{ busy ? '正在搜索…' : '搜索豆果' }}<Search :size="17" /></button>
             </form>
-            <form v-show="method === 'ai'" id="import-panel-ai" class="import-ai" role="tabpanel" aria-labelledby="import-tab-ai" @submit.prevent="!busy && emit('generate')">
+            <form :class="{ 'is-active': method === 'ai' }" :inert="method !== 'ai'" :aria-hidden="method !== 'ai'" id="import-panel-ai" class="import-ai" role="tabpanel" aria-labelledby="import-tab-ai" @submit.prevent="!busy && emit('generate')">
               <h2>让一个想法，变成一道菜</h2>
               <p class="method-hint">描述口味、人数或手边食材，让 AI 写一份食谱草稿。</p>
               <label for="import-ai-prompt">想吃点什么</label>
@@ -99,15 +101,16 @@ defineExpose({ finish, fail })
               <p class="field-note">需先配置 AI 接口。生成内容需要核对食材用量、时间与步骤后保存。</p>
               <button class="primary wide" :disabled="busy || !aiPrompt.trim()">{{ busy ? '正在生成…' : 'AI 生成食谱' }}<Sparkles :size="17" /></button>
             </form>
-            <form v-show="method === 'text'" id="import-panel-text" role="tabpanel" aria-labelledby="import-tab-text" @submit.prevent="!busy && emit('extract')">
+            <form :class="{ 'is-active': method === 'text' }" :inert="method !== 'text'" :aria-hidden="method !== 'text'" id="import-panel-text" role="tabpanel" aria-labelledby="import-tab-text" @submit.prevent="!busy && emit('extract')">
               <h2>把原文，整理成好用的食谱</h2>
               <p class="method-hint">复制网页或笔记里的菜名、食材与做法，AI 会按原文提取。</p>
               <label for="import-pasted-text">食谱正文</label>
-              <textarea id="import-pasted-text" v-model="fallbackText" :disabled="busy" required maxlength="50000" rows="7" placeholder="粘贴菜名、食材和做法正文，可包含多道菜" />
+              <textarea id="import-pasted-text" v-model="fallbackText" :disabled="busy" required maxlength="50000" rows="4" placeholder="粘贴菜名、食材和做法正文，可包含多道菜" />
               <p class="field-note">需配置 AI 接口；多道菜会逐道核对保存。这里只处理粘贴的文字。</p>
               <button class="primary wide" :disabled="busy || !fallbackText.trim()">{{ busy ? '正在整理正文…' : '用 AI 整理正文' }}<Sparkles :size="17" /></button>
             </form>
-            <button v-if="method === 'ai' || method === 'text' || error.includes('还没有配置 AI 接口')" class="text-button workspace-settings" type="button" :disabled="busy" @click="emit('open-ai-settings')"><Settings2 :size="14" />打开 AI 设置</button>
+            </div>
+            <button class="text-button workspace-settings" type="button" :disabled="busy" @click="emit('open-ai-settings')"><Settings2 :size="14" />打开 AI 设置</button>
           </div>
         </div>
       </section>
@@ -140,7 +143,14 @@ defineExpose({ finish, fail })
 .workspace-form-body{padding:30px}
 .workspace-form-body h2{font-size:21px;font-weight:600;line-height:1.5;margin:0 0 9px}
 .method-hint{font-size:12px;line-height:1.8;color:var(--muted);margin-bottom:24px}
-.workspace-form-body form{display:flex;flex-direction:column}
+/* Inactive panels keep their intrinsic size in shared tracks so tabs do not
+   move the card or submit action. Inert also removes hidden form controls from
+   keyboard focus and native form validation interactions. */
+.workspace-panels{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(128px,auto) auto auto}
+.workspace-panels form{display:grid;grid-template-rows:subgrid;grid-column:1;grid-row:1 / span 6;min-width:0;visibility:hidden;pointer-events:none}
+.workspace-panels form.is-active{visibility:visible;pointer-events:auto}
+.workspace-panels input{align-self:start}
+.workspace-panels textarea{height:128px;min-height:128px}
 .workspace-form-body label{display:block;font-size:12px;font-weight:600;margin-bottom:10px}
 .workspace-form-body textarea,.workspace-form-body input{width:100%;font-size:13px;line-height:1.8}
 .field-note{font-size:11px;line-height:1.8;color:var(--muted);margin:11px 0 23px}
@@ -157,6 +167,13 @@ defineExpose({ finish, fail })
 .workspace-aside p{font-size:11px;line-height:1.9;color:#87907d;margin-bottom:17px}
 .workspace-aside-rule{height:1px;background:#e0e5d7;margin:23px 0}
 .workspace-aside button{font-size:11px;background:#fff}
+.is-compact .workspace-heading{margin-bottom:20px;padding-right:28px}
+.is-compact .workspace-heading h1{font-size:25px}
+.is-compact .workspace-layout{grid-template-columns:minmax(0,1fr);gap:14px}
+.is-compact .workspace-aside{padding:0;background:none;border:0;display:block}
+.is-compact .workspace-aside>:not(button){display:none}
+.is-compact .workspace-aside button{width:100%;background:none}
+.is-compact .workspace-form-body{padding:22px}
 @media(max-width:1000px){.workspace-layout{grid-template-columns:minmax(0,1fr)}.workspace-aside{display:grid;grid-template-columns:1fr auto;gap:0 24px;align-items:center}.workspace-emblem,.workspace-aside-rule,.workspace-aside>p{display:none}.workspace-aside h2{font-size:15px;margin:0}.workspace-aside button{width:auto}}
-@media(max-width:650px){.workspace-heading{align-items:flex-start;gap:12px;margin-bottom:20px}.workspace-heading h1{font-size:24px}.workspace-heading p{font-size:11px}.workspace-heading .eyebrow{font-size:8px;letter-spacing:1.3px}.workspace-back{font-size:10px;padding:9px;gap:4px}.workspace-tabs{padding:7px;gap:2px}.workspace-tabs button{font-size:10px;padding:12px 4px;flex-direction:column;gap:7px}.workspace-form-body{padding:23px 18px}.workspace-form-body h2{font-size:18px}.workspace-form-body textarea,.workspace-form-body input{font-size:16px}.method-hint{font-size:11px;margin-bottom:20px}.workspace-aside{padding:17px}.workspace-aside h2{font-size:13px}.workspace-aside button{font-size:10px;padding:10px}.workspace-card> :deep(.import-progress-panel){margin:16px}}
+@media(max-width:650px){.workspace-heading{align-items:flex-start;gap:12px;margin-bottom:20px}.workspace-heading h1{font-size:24px}.workspace-heading p{font-size:11px}.workspace-heading .eyebrow{font-size:8px;letter-spacing:1.3px}.workspace-back{font-size:10px;padding:9px;gap:4px}.workspace-tabs{padding:7px;gap:2px}.workspace-tabs button{font-size:10px;padding:12px 4px;flex-direction:column;gap:7px}.workspace-form-body{padding:23px 18px}.workspace-form-body h2{font-size:18px}.workspace-form-body textarea,.workspace-form-body input{font-size:16px}.method-hint{font-size:11px;margin-bottom:20px}.workspace-aside{padding:17px}.workspace-aside h2{font-size:13px}.workspace-aside button{font-size:10px;padding:10px}.workspace-card> :deep(.import-progress-panel){margin:16px}.is-compact .workspace-form-body{padding:20px 16px}.is-compact .workspace-heading h1{font-size:23px}}
 </style>

@@ -1,5 +1,6 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref, useId } from 'vue'
+import { useId } from 'vue'
+import AppDialog from './AppDialog.vue'
 import { TriangleAlert, Info } from 'lucide-vue-next'
 
 const props = defineProps({
@@ -11,7 +12,6 @@ const props = defineProps({
   busy: Boolean,
 })
 const emit = defineEmits(['cancel', 'confirm'])
-const dialog = ref(null)
 const titleId = useId()
 const messageId = useId()
 
@@ -19,16 +19,11 @@ function cancel() {
   if (!props.busy) emit('cancel')
 }
 
-onMounted(() => dialog.value.showModal())
-onBeforeUnmount(() => dialog.value.close())
 </script>
 
 <template>
-  <dialog ref="dialog" class="craft-confirm" :class="{ 'is-danger': danger }"
-    role="alertdialog" aria-modal="true" :aria-labelledby="titleId"
-    :aria-describedby="messageId" :aria-busy="busy"
-    @cancel.prevent="cancel" @click.self="cancel">
-    <section class="craft-confirm-card">
+  <AppDialog size="small" :title-id="titleId" :busy="busy" :close-label="cancelLabel" @close="cancel">
+    <section class="shared-confirm" :class="{ 'is-danger': danger }" :aria-describedby="messageId">
       <span class="craft-confirm-badge" aria-hidden="true">
         <TriangleAlert v-if="danger" :size="24" />
         <Info v-else :size="24" />
@@ -43,5 +38,14 @@ onBeforeUnmount(() => dialog.value.close())
         </button>
       </div>
     </section>
-  </dialog>
+  </AppDialog>
 </template>
+
+<style scoped>
+.shared-confirm h2 { margin: 0 24px 12px 0; font-size: 25px; }
+.shared-confirm p { margin: 0; line-height: 1.75; overflow-wrap: anywhere; }
+.shared-confirm.is-danger .craft-confirm-badge { background: #f7e2d9; color: #93382c; }
+.shared-confirm.is-danger .craft-confirm-action { background: #943c30; color: #fff9ed; }
+.shared-confirm.is-danger .craft-confirm-action:hover:enabled { background: #7f3026; }
+.shared-confirm :deep(.craft-confirm-error) { margin-top: 10px; color: #93382c; }
+</style>

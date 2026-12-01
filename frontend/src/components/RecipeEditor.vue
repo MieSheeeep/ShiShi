@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { X, Plus, Check, Trash2, ImagePlus, RotateCcw, RefreshCw, Sparkles } from 'lucide-vue-next'
+import AppDialog from './AppDialog.vue'
 import OrderButtons from './OrderButtons.vue'
 import TagPicker from './TagPicker.vue'
 import { moveItem, attachImage, newStep, newIngredient, api } from '../recipeEditing'
@@ -33,9 +34,8 @@ onMounted(()=>window.addEventListener('beforeunload',guard))
 onBeforeUnmount(()=>window.removeEventListener('beforeunload',guard))
 </script>
 <template>
-<div class="overlay" @click.self="close"><section class="modal recipe-editor-v2">
-  <button class="close" @click="close" :disabled="busy" aria-label="关闭食谱编辑器"><X/></button>
-  <div class="eyebrow">MAKE IT YOUR OWN</div><h2>{{model.id?'编辑我的食谱':'核对并保存食谱'}}</h2>
+<AppDialog size="wide" title-id="recipe-editor-title" close-label="关闭食谱编辑器" :busy="busy" @close="close"><section class="modal recipe-editor-v2">
+  <div class="eyebrow">MAKE IT YOUR OWN</div><h2 id="recipe-editor-title">{{model.id?'编辑我的食谱':'核对并保存食谱'}}</h2>
   <p class="muted">顺序不对就调整。步骤移动时，配图会一起移动；保存前所有修改都可撤回。</p>
   <div v-if="model.import_warnings?.length" class="alert"><div><p v-for="warning in model.import_warnings">{{warning}}</p></div></div>
   <details v-if="model.source.original_text||snapshot" class="source-text"><summary>{{model.original_snapshot?.kind==='legacy_saved'?'查看迁移时保留的原始记录':'对照导入原文与原始记录'}}</summary><p v-if="model.source.original_text" class="original-body">{{model.source.original_text}}</p><template v-else-if="snapshot"><strong>{{snapshot.name}}</strong><p>{{snapshot.ingredients?.map(i=>i.name+' '+i.amount).join('；')}}</p><p v-for="(step,index) in snapshot.steps" :key="step.id">{{index+1}}. {{step.text}}</p></template><p class="muted">这里只用于对照，编辑不会覆盖这份记录。</p></details>
@@ -74,5 +74,10 @@ onBeforeUnmount(()=>window.removeEventListener('beforeunload',guard))
     <div class="editor-footer"><button type="button" class="secondary" :disabled="busy||!dirty" @click="reset"><RotateCcw :size="15"/>撤回本次修改</button><button class="primary" :disabled="busy">{{busy?'正在保存…':'保存食谱'}}<Check :size="17"/></button></div>
     <div v-if="searchMeta" class="editor-search-next"><span class="muted">豆果搜索「{{searchMeta.keyword}}」第 {{searchMeta.index+1}} / {{searchMeta.total}} 个结果 · 换一个会替换当前草稿</span><button type="button" class="secondary" :disabled="busy" @click="emit('next')">换一个 <RefreshCw :size="15"/></button></div>
   </form>
-</section></div>
+</section></AppDialog>
 </template>
+
+<style scoped>
+.modal.recipe-editor-v2 { width: 100%; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.recipe-editor-v2 > h2 { padding-right: 24px; }
+</style>

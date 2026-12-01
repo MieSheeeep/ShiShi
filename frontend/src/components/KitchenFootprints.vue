@@ -1,10 +1,11 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ArrowUpRight, Plus, ChevronLeft, ChevronRight, CalendarDays, BookMarked, History, Search, X } from 'lucide-vue-next'
+import { computed, nextTick, ref, watch } from 'vue'
+import { ArrowUpRight, Plus, ChevronLeft, ChevronRight, CalendarDays, BookMarked, History, Search } from 'lucide-vue-next'
 import { effectiveDishes, recordPhoto, buildCalendarMonth } from '../cookingJournal.js'
 import { MEAL_SLOTS, MEAL_LABELS, defaultMealSlot } from '../mealSlots.js'
 import { renderMonthlyPoster } from '../monthlyPoster.js'
 import { notify } from '../toast'
+import AppDialog from './AppDialog.vue'
 import CookingRecordDetail from './CookingRecordDetail.vue'
 import KeepsakeHero from './KeepsakeHero.vue'
 import KeepsakeStillLife from './KeepsakeStillLife.vue'
@@ -31,8 +32,6 @@ const manualOutcome = ref('success')
 const manualPhotos = ref([])
 const manualCreated = ref(null)
 const recordView = ref('calendar')
-const manualDrawer = ref(null)
-const manualPicker = ref(null)
 const manual = ref('')
 const manualDate = ref(today)
 const manualSlot = ref(defaultMealSlot())
@@ -172,46 +171,6 @@ async function makePoster() {
   posterBusy.value = false
 }
 
-let pickerTrigger = null
-watch([showManual, pickerOpen], async ([manualOpen, pickerIsOpen]) => {
-  await nextTick()
-  if (pickerIsOpen && manualPicker.value && !manualPicker.value.open) {
-    manualPicker.value.showModal()
-    document.querySelector('.kj-picker-search input')?.focus()
-  } else if (manualOpen && !pickerIsOpen && manualDrawer.value && !manualDrawer.value.open) {
-    manualDrawer.value.showModal()
-    document.getElementById('footprint-manual')?.focus()
-  }
-})
-const anyOverlay = computed(() => showManual.value || pickerOpen.value || !!compareDish.value || !!posterUrl.value)
-function onKeydown(event) {
-  if (event.key === 'Tab' && (showManual.value || pickerOpen.value)) {
-    const panel = document.querySelector(pickerOpen.value ? '.kj-picker-modal' : '.kj-manual-dialog')
-    const fields = [...(panel?.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)') || [])]
-    const first = fields[0], last = fields.at(-1)
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
-    return
-  }
-  if (event.key !== 'Escape') return
-  if (posterUrl.value) posterUrl.value = ''
-  else if (compareDish.value) compareDish.value = null
-  else if (pickerOpen.value) pickerOpen.value = false
-  else if (showManual.value) closeManual()
-  else return
-  event.preventDefault()
-}
-watch(anyOverlay, open => {
-  document.body.style.overflow = open ? 'hidden' : ''
-  if (open) pickerTrigger = document.activeElement
-  else pickerTrigger?.focus?.()
-})
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKeydown)
-  document.body.style.overflow = ''
-})
-
 function recordFromRecipe(recipe) {
   manualRecipe.value = recipe
   manual.value = recipe.name
@@ -219,7 +178,7 @@ function recordFromRecipe(recipe) {
 }
 
 function closeManual() {
-  if (manualBusy.value || props.journal.uploading) return
+  if (manualBusy.value || props.journal.finalizing || props.journal.uploading) return
   if ((manual.value.trim() || manualNote.value.trim() || manualPhotos.value.length) && !confirm('还没有保存这条补记，确定关闭吗？')) return
   showManual.value = false
 }
@@ -528,18 +487,14 @@ function onDetailClosed() {
       </div>
     </div>
 
-    <Teleport to="body">
-    <Transition name="kj-overlay">
-    <dialog v-if="showManual && !pickerOpen" ref="manualDrawer" class="modal kj kj-manual-dialog" aria-labelledby="manual-record-title" @cancel.prevent="closeManual" @click="event => { if (event.target === manualDrawer) closeManual() }">
+    <AppDialog v-if="showManual" title-id="manual-record-title" close-label="关闭补记" :busy="manualBusy || journal.finalizing || !!journal.uploading" @close="closeManual">
+    <div class="kj kj-manual-record">
     <form @submit.prevent="addManual">
-      <fieldset :disabled="manualBusy || journal.finalizing">
+      <fieldset :disabled="manualBusy || journal.finalizing || !!journal.uploading">
       <p v-if="localError || journal.error" class="kj-error" role="alert">{{ localError || journal.error }}</p>
-      <div class="kj-spread">
-        <h2 id="manual-record-title">补记一餐</h2>
-        <button type="button" class="kj-link" aria-label="关闭补记" @click="closeManual"><X :size="18" /></button>
-      </div>
+      <h2 id="manual-record-title">补记一餐</h2>
       <div class="kj-manual-fields">
-        <label>手动输入菜名或从食谱选择<input id="footprint-manual" v-model="manual" :readonly="!!manualRecipe || !!manualCreated" required maxlength="80" placeholder="写下做过的菜名" /></label>
+        <label>手动输入菜名或从食谱选择<input id="footprint-manual" autofocus v-model="manual" :readonly="!!manualRecipe || !!manualCreated" required maxlength="80" placeholder="写下做过的菜名" /></label>
 
         <button type="button" class="kj-soft-btn kj-manual-pick" :disabled="!!manualCreated" @click="openPicker"><BookMarked :size="15" /> 从食谱选择</button>
       </div>
@@ -568,17 +523,12 @@ function onDetailClosed() {
       </fieldset>
       <footer class="manual-record-footer"><button class="kj-primary kj-wide" :disabled="manualBusy || journal.finalizing || !manual.trim() || !!journal.uploading">{{ manualBusy ? '保存中…' : '保存这一餐' }}</button></footer>
     </form>
-    </dialog>
-    </Transition>
-    </Teleport>
+    </div>
+    </AppDialog>
 
-    <Teleport to="body">
-    <Transition name="kj-overlay">
-    <dialog v-if="pickerOpen" ref="manualPicker" class="modal kj-picker-modal" aria-label="从食谱中选择一道菜补记" @cancel.prevent="pickerOpen = false" @click="event => { if (event.target === manualPicker) pickerOpen = false }">
-        <div class="kj-spread">
-          <h2>从食谱选择</h2>
-          <button type="button" class="kj-icon-btn" aria-label="关闭" @click="pickerOpen = false"><X :size="17" /></button>
-        </div>
+    <AppDialog v-if="pickerOpen" title-id="record-picker-title" label="从食谱中选择一道菜补记" :busy="manualBusy || journal.finalizing" @close="pickerOpen = false">
+    <div class="kj kj-record-picker">
+        <h2 id="record-picker-title">从食谱选择</h2>
         <p class="kj-muted">记录日期：{{ manualDate || today }} · 先选餐点，再选中食谱即可开始记录</p>
         <div class="kj-slot-row" role="group" aria-label="这一餐的餐点">
           <span class="kj-slot-label">餐点</span>
@@ -594,7 +544,7 @@ function onDetailClosed() {
         </div>
         <div class="kj-picker-search">
           <Search :size="16" />
-          <input v-model="pickerQuery" placeholder="搜索菜名或食材" aria-label="搜索食谱" />
+          <input v-model="pickerQuery" autofocus placeholder="搜索菜名或食材" aria-label="搜索食谱" />
         </div>
         <p v-if="localError" class="kj-error" role="alert">{{ localError }}</p>
         <div class="kj-picker-list">
@@ -618,17 +568,12 @@ function onDetailClosed() {
           </button>
           <p v-if="!pickerList.length" class="kj-muted">没有匹配的食谱，换个词试试，或返回手写菜名。</p>
         </div>
-    </dialog>
-    </Transition>
+    </div>
+    </AppDialog>
 
-    </Teleport>
-    <Transition name="kj-overlay">
-    <div v-if="compareDish" class="overlay" @click.self="compareDish = null">
-      <section class="modal kj-compare-modal" role="dialog" aria-label="首末对比">
-        <div class="kj-spread">
-          <h2>{{ compareDish.name }} · 首末对比</h2>
-          <button type="button" class="kj-icon-btn" aria-label="关闭" @click="compareDish = null"><X :size="17" /></button>
-        </div>
+    <AppDialog v-if="compareDish" title-id="record-compare-title" size="wide" @close="compareDish = null">
+    <div class="kj kj-record-compare">
+        <h2 id="record-compare-title">{{ compareDish.name }} · 首末对比</h2>
         <div v-if="compareItems.length" class="kj-compare-grid">
           <article v-for="item in compareItems" :key="item.label" class="kj-compare-col">
             <div class="kj-spread"><strong>{{ item.label }}</strong><small>{{ item.date }}</small></div>
@@ -638,31 +583,37 @@ function onDetailClosed() {
           </article>
         </div>
         <p v-else class="kj-muted">这道菜还没有两次可对比的记录。</p>
-      </section>
     </div>
-    </Transition>
+    </AppDialog>
 
-    <Transition name="kj-overlay">
-    <div v-if="posterUrl" class="overlay" @click.self="posterUrl = ''">
-      <section class="modal kj-poster-modal" role="dialog" aria-label="本月食光海报">
-        <div class="kj-spread">
-          <h2>本月食光海报</h2>
-          <button type="button" class="kj-icon-btn" aria-label="关闭" @click="posterUrl = ''"><X :size="17" /></button>
-        </div>
+    <AppDialog v-if="posterUrl" title-id="record-poster-title" @close="posterUrl = ''">
+    <div class="kj kj-record-poster">
+        <h2 id="record-poster-title">本月食光海报</h2>
         <img class="kj-poster-img" :src="posterUrl" alt="本月下厨总结海报" />
         <div class="kj-actions">
           <a class="kj-primary kj-poster-save" :href="posterUrl" :download="posterName">保存图片</a>
           <button type="button" @click="posterUrl = ''">关闭</button>
         </div>
-      </section>
     </div>
-    </Transition>
+    </AppDialog>
+
 
     <CookingRecordDetail :journal="journal" :record="detail" @close="onDetailClosed" @cook="emit('cook')" />
   </section>
 </template>
 
 <style scoped>
+.kj-manual-record fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.kj-manual-record h2, .kj-record-picker h2, .kj-record-compare h2, .kj-record-poster h2 { margin: 0 28px 24px 0; font-size: 27px; line-height: 1.4; }
+.kj-manual-record label { display: grid; gap: 8px; }
+.kj-manual-fields { display: grid; gap: 12px; margin-top: 22px; }
+.kj-manual-secondary { display: grid; gap: 18px; margin-top: 18px; }
+.manual-record-details { display: grid; gap: 18px; margin-top: 22px; }
+.manual-record-footer { border-top: 1px solid #e7eae2; margin-top: 24px; padding-top: 22px; }
+.kj-record-picker, .kj-record-compare, .kj-record-poster { display: grid; gap: 14px; }
+.kj-record-picker h2, .kj-record-compare h2, .kj-record-poster h2 { margin-bottom: 6px; }
+@media (max-width: 600px) { .kj-manual-record h2, .kj-record-picker h2, .kj-record-compare h2, .kj-record-poster h2 { font-size: 23px; } }
+
 .kj-calendar-layout { grid-template-columns: minmax(0, 1fr) minmax(320px, 1fr); gap: 24px; }
 .kj-calendar-card { padding: clamp(18px, 2.5vw, 30px); border-radius: 20px; }
 .kj-day-panel { background: transparent; border: 0; padding: 0; }

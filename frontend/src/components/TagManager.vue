@@ -1,10 +1,10 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { X, Plus, Trash2, Check } from 'lucide-vue-next'
+import { ref, computed } from 'vue'
+import AppDialog from './AppDialog.vue'
+import { Plus, Trash2, Check } from 'lucide-vue-next'
 import { api } from '../recipeEditing'
 const props = defineProps({ catalog: Object })
 const emit = defineEmits(['close', 'changed'])
-const dialog = ref(null)
 const error = ref('')
 const groupName = ref('')
 const groupId = ref('')
@@ -13,9 +13,6 @@ const busy = ref(false)
 const renamed = ref({})
 const activeGroup = computed(() => props.catalog.groups.find(group => group.id === groupId.value) || props.catalog.groups[0])
 const activeTags = computed(() => props.catalog.tags.filter(tag => tag.group_id === activeGroup.value?.id))
-let previousFocus
-onMounted(() => { previousFocus = document.activeElement; dialog.value.showModal() })
-onBeforeUnmount(() => { previousFocus?.focus?.() })
 function close() { if (!busy.value) emit('close') }
 async function act(path, method, body) {
   if (busy.value) return false
@@ -44,8 +41,9 @@ function removeGroup() {
 }
 </script>
 <template>
-  <dialog ref="dialog" class="tag-registry" aria-labelledby="tag-registry-title" @cancel.prevent="close" @click="event => { if (event.target === dialog) close() }">
-    <header><div><h2 id="tag-registry-title">管理分组与标签</h2><p>修改名称会同步到关联食谱。</p></div><button class="icon-button" :disabled="busy" aria-label="关闭标签管理" @click="close"><X :size="18" /></button></header>
+  <AppDialog size="wide" title-id="tag-registry-title" close-label="关闭标签管理" :busy="busy" @close="close">
+  <section class="tag-registry">
+    <header><div><h2 id="tag-registry-title">管理分组与标签</h2><p>修改名称会同步到关联食谱。</p></div></header>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <div class="tag-registry-layout">
       <aside>
@@ -71,13 +69,13 @@ function removeGroup() {
       </section>
       <p v-else>先创建一个分组，再添加标签。</p>
     </div>
-  </dialog>
+  </section>
+  </AppDialog>
 </template>
 <style scoped>
-.tag-registry { width: min(800px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); padding: 26px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--ink); overflow: auto; }
-.tag-registry::backdrop { background: #18291ec0; backdrop-filter: blur(5px); }
+.tag-registry { min-width: 0; color: #293d33; }
 .tag-registry header { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
-.tag-registry h2 { font-size: 24px; margin: 0; }
+.tag-registry h2 { font-size: 27px; margin: 0 24px 12px 0; }
 .tag-registry p { font-size: 12px; color: var(--muted); line-height: 1.6; }
 .tag-registry-layout { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 26px; margin-top: 20px; }
 .tag-registry h3 { font-size: 13px; margin: 0 0 12px; }
@@ -92,7 +90,7 @@ function removeGroup() {
 .tag-registry-add { display: flex; gap: 8px; }
 .tag-registry-add .secondary { flex: none; }
 @media (max-width: 600px) {
-  .tag-registry { padding: 20px; }
+  .tag-registry h2 { font-size: 23px; }
   .tag-registry-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .tag-group-list { display: flex; overflow-x: auto; }
   .tag-group-list button { flex: none; }
