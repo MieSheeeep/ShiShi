@@ -1,6 +1,15 @@
 .home-import-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 20px 0 16px; }
 .home-import-toolbar h1 { margin: 0; font-size: 25px; }
 .home-import-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.home-import-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 16px; border: 1px solid #d4d8cc; border-radius: 10px; font-size: 13px; font-weight: 600; line-height: 1.4; box-shadow: none; transform: none; }
+.home-import-actions .secondary { background: #fffdf7; color: #294d3e; }
+.home-import-actions .primary, .home-import-actions button[aria-pressed=true] { background: #294d3e; color: #fffdf7; border-color: #294d3e; box-shadow: none; }
+.home-import-actions button:focus-visible { outline: 2px solid #b67d4c; outline-offset: 3px; }
+.home-import-actions button:hover { filter: brightness(.96); box-shadow: none; }
+@media (max-width: 600px) {
+  .home-import-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 8px; }
+  .home-import-actions button { padding-inline: 8px; gap: 6px; font-size: 12px; }
+}
 .meal-day-tabs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-bottom: 18px; }
 .meal-day-tabs button { display: grid; gap: 6px; padding: 12px 8px; border-radius: 10px; background: #eee9df; color: #5c6657; }
 .meal-day-tabs button[aria-pressed=true] { background: #294d3e; color: #fff8e7; }

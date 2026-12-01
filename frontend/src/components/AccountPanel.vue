@@ -277,7 +277,7 @@ async function deleteAccount() {
         <section v-for="item in [
           { key: 'stove', title: '灶台', desc: '在侧栏与手机底栏显示独立灶台入口，随时回到正在做的菜或直接开火。' },
           { key: 'pantry', title: '按食材搜菜', desc: '在侧栏与手机底栏显示冰箱库存与按食材匹配菜谱。' },
-          { key: 'menu', title: '菜单与采购', desc: '独立选菜、确认菜单并生成采购清单，默认关闭。' },
+          { key: 'menu', title: '菜单与采购', desc: '在导航显示菜单与采购入口。首页多选后的采购操作始终可用。' },
           { key: 'meal-plan', title: '每周饮食计划', desc: '在侧栏与手机底栏显示每周三餐规划与采购汇总。' },
           { key: 'today', title: '厨房闯关', desc: '在侧栏与手机底栏显示段位排位、新手闯关与今日盲盒。' },
           { key: 'records', title: '下厨记录', desc: '在侧栏与手机底栏显示月历手账、成品照与累计餐次。' },

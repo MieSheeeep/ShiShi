@@ -6,7 +6,7 @@ export const PAGE_GUIDES = {
     subtitle: '把散落各处的好做法收进自己的小厨房。',
     tips: [
       '点右上角「导入食谱」可粘贴豆果/小红书链接、按菜名搜索或让 AI 生成草稿，也能随时手写录入。',
-      '如需批量选菜和采购，可在设置中开启默认关闭的「菜单与采购」栏目。',
+      '首页可多选食谱后确认菜单并生成采购清单，常驻的「菜单与采购」导航入口可在设置中开启。',
       '还没有菜谱时，点「挑几道新手推荐菜」就能按口味自选起步。',
     ],
   },
@@ -58,7 +58,7 @@ export const SPOTLIGHT_STEPS = {
     { selector: '[data-tour="import-btn"]', title: '收录好菜谱', body: '粘贴豆果或小红书链接、按菜名搜索，或让 AI 生成食谱草稿。想记下自己的做法，也可以手写录入。' },
     { selector: '[data-tour="daily-strip"]', title: '每日节气精选', body: '点开精选阅读餐桌小记，喜欢的做法可以一键收藏到食谱库。' },
     { selector: '[data-tour="recipe-search"]', title: '快速检索与分类', body: '按菜名或食材搜索，用下方的四季和其他标签筛选。标签可在筛选栏右侧管理。' },
-    { selector: '[data-tour="recipe-grid"]', title: '查看做法或直接开火', body: '点卡片查看做法，点「开火」开始下厨。开启菜单与采购后，也可以批量选菜。' },
+    { selector: '[data-tour="recipe-grid"]', title: '查看做法或直接开火', body: '点卡片查看做法，点「开火」开始下厨，也可用卡片上的「＋」批量选菜并进入采购。' },
   ],
   pantry: [
     { selector: '[data-tour="fridge-tabs"]', title: '切换找菜与库存', body: '用这里的按钮在「按食材搜菜」与「常备食材库」之间切换。' },

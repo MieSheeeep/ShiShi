@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { Download } from 'lucide-vue-next'
 import { buildKeepsakePreface, keepsakeHeroSubtitle } from '../keepsakeNarrative.js'
 import KeepsakeStillLife from './KeepsakeStillLife.vue'
 
@@ -42,10 +43,10 @@ const preface = computed(() => buildKeepsakePreface(props))
       </div>
       <div class="keepsake-bar">
         <span class="keepsake-seal">{{ levelTitle || preface.sealText }} · {{ stars }} 星</span>
-        <button v-if="hasMonthRecords" type="button" class="kj-primary keepsake-action" :disabled="posterBusy" @click="$emit('poster')">
-          {{ posterBusy ? '生成中…' : '生成本月食光海报' }}
+        <button type="button" class="secondary keepsake-export" :disabled="posterBusy" title="导出当前所选月份的食光卡片" @click="$emit('poster')">
+          <Download :size="16" />{{ posterBusy ? '生成中…' : '导出食光卡片' }}
         </button>
-        <button v-else-if="meals === 0" type="button" class="kj-primary keepsake-action" @click="$emit('cook')">
+        <button v-if="meals === 0" type="button" class="kj-primary keepsake-action" @click="$emit('cook')">
           去厨房做第一顿饭
         </button>
       </div>
@@ -73,6 +74,7 @@ const preface = computed(() => buildKeepsakePreface(props))
 .keepsake-metrics strong { color: #234737; font-family: Georgia, serif; font-size: 30px; font-weight: 400; }
 .keepsake-metrics span { color: #796c59; font-size: 12px; }
 .keepsake-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding-top: 17px; }
+.keepsake-export { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 14px; border: 1px solid #d4d8cc; border-radius: 10px; background: #fffdf7; color: #294d3e; font-size: 13px; font-weight: 600; box-shadow: none; }
 .keepsake-hero .keepsake-bar .keepsake-seal { padding: 6px 10px; border: 1px solid #d8c6a7; background: #eee0c6; color: #5e4933; box-shadow: none; font-size: 12px; }
 @media (max-width: 700px) {
   .keepsake-hero { grid-template-columns: minmax(0, 1fr); gap: 20px; border-radius: 18px; }

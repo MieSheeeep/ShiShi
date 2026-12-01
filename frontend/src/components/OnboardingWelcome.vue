@@ -264,7 +264,7 @@ onBeforeUnmount(() => {
 
             <div v-else class="wizard-options">
               <label><span>开启每周饮食计划<small>按天安排三餐，默认关闭。以后也可在设置里开启。</small></span><input v-model="mealPlanEnabled" type="checkbox" role="switch" :disabled="saving" /></label>
-              <label><span>开启菜单与采购<small>批量选菜、确认菜单并合并采购清单，默认关闭。</small></span><input v-model="menuEnabled" type="checkbox" role="switch" :disabled="saving" /></label>
+              <label><span>开启菜单与采购<small>显示独立导航入口，默认关闭。首页多选也可直接进入采购。</small></span><input v-model="menuEnabled" type="checkbox" role="switch" :disabled="saving" /></label>
               <label><span>每到新页面开启交互式高亮引导</span><input v-model="guidesEnabled" type="checkbox" role="switch" :disabled="saving" /></label>
               <label><span>为冰箱一键备好基础调料<small>盐、食用油、生抽</small></span><input v-model="stockBasics" type="checkbox" role="switch" :disabled="saving" /></label>
               <label><span>稍后前往设置配置 AI 食谱助手</span><input v-model="openAiSettings" type="checkbox" role="switch" :disabled="saving" /></label>
