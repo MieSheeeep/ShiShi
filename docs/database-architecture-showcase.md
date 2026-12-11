@@ -10,13 +10,7 @@
 
 系统采用前后端分离的 B/S 架构，部署于单台云服务器。前端由 Vue 构建，通过 Caddy 反向代理访问 FastAPI 后端；后端经由 SQLAlchemy 与 openGauss 7.0.0 官方 Python 驱动，通过 Unix Domain Socket 连接宿主机独立运行的 `openGauss 7.0.0 LTS Lite` 数据库服务。图片等二进制媒体文件存储于挂载目录，数据库内保存规范化路径引用。
 
-```mermaid
-flowchart LR
-    U["浏览器 · Vue 前端"] -->|"HTTPS"| C["Caddy 反向代理"]
-    C -->|"HTTP API"| F["FastAPI 应用容器"]
-    F -->|"SQLAlchemy + openGauss 7.0.0 驱动<br/>Unix Socket"| DB[("openGauss 7.0.0 LTS Lite<br/>库: shishi_lab · Schema: shishi_lab_app")]
-    F -->|"图片读写"| M[("媒体文件存储目录")]
-```
+![图 1 食拾系统总体部署与存储架构图](images/database-defense/system-architecture.png)
 
 ---
 
@@ -24,25 +18,7 @@ flowchart LR
 
 数据模型围绕 **账号（`users`）— 食谱（`recipes`）— 下厨餐次（`cooking_sessions`）** 三条主干展开，支撑多用户隔离、标签分类、周饮食计划、采购清单与下厨统计。
 
-```mermaid
-erDiagram
-    users ||--o{ sessions : "持有登录会话"
-    users ||--o{ recipes : "收藏与编辑"
-    users ||--o{ tag_groups : "管理标签分组"
-    tag_groups ||--o{ tags : "包含标签"
-    recipes }o--o{ tags : "按 tag_ids 关联"
-    users ||--o{ settings : "账号配置与冰箱"
-    users ||--o| shopping : "当前采购清单"
-    users ||--o{ meal_plan : "按周饮食计划"
-    users ||--o{ cooking_sessions : "记录下厨餐次"
-    users ||--o{ cooking_dishes : "菜品状态标记"
-    users ||--o{ cooking_uploads : "照片归属"
-    users ||--o{ cooking_recipe_instances : "菜品实例映射"
-    users ||--o{ quest_assessments : "难度评估"
-    recipes ||--o| cooking_recipe_instances : "食谱实例"
-    recipes ||--o{ quest_assessments : "食谱评估"
-    recipes }o--o{ cooking_sessions : "餐次菜品快照"
-```
+![图 2 食拾 openGauss 全库 E-R 图（13 张业务表 · 56 列）](images/database-defense/shishi-opengauss-er.png)
 
 > **模型说明**：主键、唯一约束、非空约束与检查约束由 openGauss 直接强制执行；跨表归属校验与 JSON 内部引用（如食谱正文中的 `tag_ids`、餐次正文中的 `dishes`）由应用层维护，部分级联清理由数据库 `AFTER DELETE` 触发器完成。
 
@@ -87,13 +63,7 @@ erDiagram
 
 系统明确区分**导入原版快照**与**下厨餐次快照**，避免修改食谱破坏历史做饭账本：
 
-```mermaid
-flowchart LR
-    A["导入 / 创建食谱"] --> B["recipes.body<br/>现行编辑版 + original_snapshot（初始原版）"]
-    B -->|"开始下厨：深拷贝当时配方"| C["cooking_sessions.body.dishes<br/>餐次快照（保留做饭当时用量与步骤）"]
-    B -->|"后续修改配方：鸡蛋 2个 → 3个"| D["recipes.body 更新为 3个"]
-    C -.->|"不受后续修改或删除影响"| E["历史详情仍完整展示 2个"]
-```
+![图 3 双层快照隔离机制与月历聚合数据流图](images/database-defense/snapshot-isolation.png)
 
 ---
 
